@@ -106,3 +106,104 @@ Finished in 0.075360s, 13.2696 runs/s, 13.2696 assertions/s.
 
 1 runs, 1 assertions, 0 failures, 0 errors, 0 skips
 ```
+
+## Step 3: ControllerをModel経由に書き換える（REFACTOR）
+
+```ruby
+require_relative 'controller_base'
+require_relative '../models/user'
+
+class UsersController < ControllerBase
+  def index
+    @rows = User.all
+
+    render_view '5_2_users/index'
+  end
+end
+```
+
+```ruby
+require_relative 'test_helper'
+require_relative '../router'
+require_relative '../app/controllers/5_2_users_controller'
+require_relative '../app/models/user'
+
+class ModelTest < Minitest::Test
+  def setup
+    $db.execute 'DROP TABLE IF EXISTS users'
+
+    $db.execute <<~SQL
+      CREATE TABLE users (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT,
+        email TEXT
+      );
+    SQL
+
+    write_view '5_2_users/index.erb', <<~ERB
+      <table>
+        <thead>
+          <tr>
+            <th>id</th>
+            <th>名前</th>
+            <th>メール</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% @rows.each do |row| %>
+            <tr>
+              <td><%= row['id'] %></td>
+              <td><%= row['name'] %></td>
+              <td><%= row['email'] %></td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    ERB
+
+    write_view '5_2_users/show.erb', <<~ERB
+      <dl>
+        <dt>id</dt>
+        <dd><%= @row['id'] %></dd>
+
+        <dt>名前</dt>
+        <dd><%= @row['name'] %></dd>
+
+        <dt>メール</dt>
+        <dd><%= @row['email'] %></dd>
+      </dl>
+    ERB
+  end
+
+  # ...
+
+  def test_users_index_displays_all_users_via_model
+    seed_users([
+      { id: 1, name: 'Alice', email: 'alice@example.com' },
+      { id: 2, name: 'Bob', email: 'bob@example.com' }
+    ])
+
+    router = Router.new
+    router.get '/users', to: 'users#index'
+
+    status, _, body = router.call(env_for('/users'))
+
+    assert_equal 200, status
+    assert_includes body.join, 'Alice'
+    assert_includes body.join, 'Bob'
+  end
+
+  private
+  # ...
+end
+```
+
+```
+# Running:
+
+..
+
+Finished in 0.148525s, 13.4657 runs/s, 40.3971 assertions/s.
+
+2 runs, 6 assertions, 0 failures, 0 errors, 0 skips
+```
