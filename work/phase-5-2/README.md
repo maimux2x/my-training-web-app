@@ -207,3 +207,30 @@ Finished in 0.148525s, 13.4657 runs/s, 40.3971 assertions/s.
 
 2 runs, 6 assertions, 0 failures, 0 errors, 0 skips
 ```
+
+## Step 4: find(id) を使いたいというテストを書く（RED）
+
+```ruby
+  def test_get_single_user
+    seed_users [
+      {id: 1, name: 'Alice', email: 'alice@example.com'}
+    ]
+
+    assert_equal({'id' => 1, 'name' => 'Alice', 'email' => 'alice@example.com'}, User.find(1))
+  end
+```
+
+```
+# Running:
+
+..E
+
+Finished in 0.193306s, 15.5194 runs/s, 31.0388 assertions/s.
+
+  1) Error:
+ModelTest#test_get_single_user:
+NoMethodError: undefined method 'find' for class User
+    test/model_test.rb:86:in 'ModelTest#test_get_single_user'
+
+3 runs, 6 assertions, 0 failures, 1 errors, 0 skips
+```
