@@ -234,3 +234,52 @@ NoMethodError: undefined method 'find' for class User
 
 3 runs, 6 assertions, 0 failures, 1 errors, 0 skips
 ```
+
+```ruby
+  def test_user_not_found
+    assert_raises User::RecordNotFound do
+      User.find(1)
+    end
+  end
+```
+
+```
+# Running:
+
+.F..
+
+Finished in 0.428297s, 9.3393 runs/s, 18.6786 assertions/s.
+
+  1) Failure:
+ModelTest#test_user_not_found [test/model_test.rb:90]:
+User::RecordNotFound expected but nothing was raised.
+
+4 runs, 8 assertions, 1 failures, 0 errors, 0 skips
+```
+
+## Step 5: find を最小実装する（GREEN）
+
+```ruby
+class User
+  class RecordNotFound < StandardError; end
+
+  # ...
+
+  def self.find(id)
+    if user = $db.get_first_row('SELECT id, name, email FROM users WHERE id = ?', id)
+      user
+    else
+      raise RecordNotFound
+    end
+  end
+end
+```
+
+```
+# Running:
+....
+
+Finished in 0.424692s, 9.4186 runs/s, 18.8372 assertions/s.
+
+4 runs, 8 assertions, 0 failures, 0 errors, 0 skips
+```
