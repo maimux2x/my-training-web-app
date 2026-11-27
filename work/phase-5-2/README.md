@@ -81,3 +81,28 @@ NameError: uninitialized constant ModelTest::User
 
 1 runs, 0 assertions, 0 failures, 1 errors, 0 skips
 ```
+
+## Step 2: 最小のUserクラスを作る（GREEN）
+
+```ruby
+require 'sqlite3'
+
+$db                 = SQLite3::Database.new('db/development.sqlite3')
+$db.results_as_hash = true
+
+class User
+  def self.all
+    $db.execute('SELECT id, name, email FROM users')
+  end
+end
+```
+
+```
+# Running:
+
+.
+
+Finished in 0.075360s, 13.2696 runs/s, 13.2696 assertions/s.
+
+1 runs, 1 assertions, 0 failures, 0 errors, 0 skips
+```
