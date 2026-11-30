@@ -589,11 +589,7 @@ class User
   end
 
   def self.all
-<<<<<<< HEAD
-    db.execute('SELECT id, name, email FROM users').sort_by { it['id'] }
-=======
     db.execute('SELECT id, name, email FROM users')
->>>>>>> 8493534 (まとめ)
   end
 
   def self.find(id)
@@ -614,12 +610,6 @@ end
 require_relative 'controller_base'
 require_relative '../models/user'
 
-<<<<<<< HEAD
-require_relative 'controller_base'
-require_relative '../models/user'
-
-=======
->>>>>>> 8493534 (まとめ)
 class Users2Controller < ControllerBase
   def index
     @rows = User.all
@@ -628,20 +618,11 @@ class Users2Controller < ControllerBase
   end
 
   def show
-<<<<<<< HEAD
     @row = User.find(params['id'])
 
     render_view '5_2_users/show'
   rescue User::RecordNotFound
     render_text 'NotFound', status: 404
-=======
-    begin
-      @row = User.find(params['id'])
-      render_view '5_2_users/show'
-    rescue User::RecordNotFound
-      render_text 'NotFound', status: 404
-    end
->>>>>>> 8493534 (まとめ)
   end
 
   def search
@@ -656,7 +637,6 @@ end
 
 ### なぜModelが必要になったか
 
-<<<<<<< HEAD
 分かりません
 
 ### Controllerから何が消えたか
@@ -684,4 +664,3 @@ Controllerから消えたDBへの接続と問い合わせ
 ### 今のModelの限界は何か
 
 DBを扱うための処理の共通化がされていない
->>>>>>> 8493534 (まとめ)
