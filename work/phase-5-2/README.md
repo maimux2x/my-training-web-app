@@ -296,3 +296,7 @@ Finished in 0.424692s, 9.4186 runs/s, 18.8372 assertions/s.
 
 4 runs, 8 assertions, 0 failures, 0 errors, 0 skips
 ```
+
+## Step 6: all と find の重複に気づく
+
+DBへの接続がグローバル変数になっている
