@@ -314,3 +314,38 @@ class User
   # ...
 end
 ```
+
+## Step 8: Controllerから見た使いやすさをテストで確認する（RED）
+
+```ruby
+## test/model_test.rb
+
+def test_user_search_by_name_via_model
+  seed_users([
+    { id: 1, name: 'Alice', email: 'alice@example.com' }
+  ])
+
+  router = Router.new
+  router.get '/users/search', to: 'users#search'
+
+  status, _, body = router.call(env_for('/users/search?name=Alice'))
+
+  assert_equal 200, status
+  assert_includes body.join, 'Alice'
+end
+```
+
+```
+# Running:
+
+....F..
+
+Finished in 0.355662s, 19.6816 runs/s, 42.1748 assertions/s.
+
+  1) Failure:
+ModelTest#test_user_search_by_name_via_model [test/model_test.rb:131]:
+Expected: 200
+  Actual: 404
+
+7 runs, 15 assertions, 1 failures, 0 errors, 0 skips
+```
