@@ -300,3 +300,17 @@ Finished in 0.424692s, 9.4186 runs/s, 18.8372 assertions/s.
 ## Step 6: all と find の重複に気づく
 
 DBへの接続がグローバル変数になっている
+
+## Step 7: 最小限の共通化を行う（REFACTOR）
+
+```ruby
+class User
+  # ...
+
+  def self.db
+    @db ||= SQLite3::Database.new('db/development.sqlite3').tap { it.results_as_hash = true }
+  end
+
+  # ...
+end
+```
