@@ -273,6 +273,19 @@ class User
     end
   end
 end
+
+class UsersController < ControllerBase
+  # ...
+
+  def show
+    begin
+      @row = User.find(params['id'])
+      render_view '5_2_users/show'
+    rescue User::RecordNotFound
+      render_text 'NotFound', status: 404
+    end
+  end
+end
 ```
 
 ```
