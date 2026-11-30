@@ -384,3 +384,18 @@ Finished in 0.387121s, 18.0822 runs/s, 43.9139 assertions/s.
 
 7 runs, 17 assertions, 0 failures, 0 errors, 0 skips
 ```
+
+## Step 10: Modelの責務を言語化する
+
+### Modelは何をするクラスか？
+
+DBからデータを取得して扱いやすい形にして返すクラス
+
+### Controllerと何が違うのか？
+
+DBからデータを取得するためのメソッドを持つこと
+
+### SQLはどこにあるべきか？
+
+ModelBaseのような基底クラス
+
