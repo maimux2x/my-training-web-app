@@ -10,3 +10,17 @@
 
 3問共通で最小限で確認できるから
 
+## Step 2: 最小のConsole起動スクリプトを作る
+
+```
+#!/usr/bin/env ruby
+
+require 'irb'
+
+IRB.start
+```
+
+```
+$ bin/console   
+irb(main):001> 
+```
