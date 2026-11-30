@@ -349,3 +349,38 @@ Expected: 200
 
 7 runs, 15 assertions, 1 failures, 0 errors, 0 skips
 ```
+
+## Step 9: 最小修正で通す（GREEN）
+```ruby
+# app/models/user.rb
+
+class User
+  # ...
+
+  def self.search_by_name(name)
+    db.execute('SELECT id, name, email FROM users WHERE name = ?', name)
+  end
+end
+
+# app/controllers/5_2_users_controller.rb
+
+class UsersController < ControllerBase
+  # ...
+
+  def search
+    @rows = User.search_by_name(params['name'])
+
+    render_view '5_2_users/index'
+  end
+end
+```
+
+```
+# Running:
+
+.......
+
+Finished in 0.387121s, 18.0822 runs/s, 43.9139 assertions/s.
+
+7 runs, 17 assertions, 0 failures, 0 errors, 0 skips
+```
