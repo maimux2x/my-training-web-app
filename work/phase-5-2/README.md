@@ -399,3 +399,255 @@ DBからデータを取得するためのメソッドを持つこと
 
 ModelBaseのような基底クラス
 
+## 提出物
+
+### テストコード
+
+```ruby
+require_relative 'test_helper'
+require_relative '../router'
+require_relative '../app/controllers/5_2_users_controller'
+require_relative '../app/models/user'
+
+class ModelTest < Minitest::Test
+  def setup
+    User.db.execute 'DROP TABLE IF EXISTS users'
+
+    User.db.execute <<~SQL
+      CREATE TABLE users (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT,
+        email TEXT
+      );
+    SQL
+
+    write_view '5_2_users/index.erb', <<~ERB
+      <table>
+        <thead>
+          <tr>
+            <th>id</th>
+            <th>名前</th>
+            <th>メール</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% @rows.each do |row| %>
+            <tr>
+              <td><%= row['id'] %></td>
+              <td><%= row['name'] %></td>
+              <td><%= row['email'] %></td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    ERB
+
+    write_view '5_2_users/show.erb', <<~ERB
+      <dl>
+        <dt>id</dt>
+        <dd><%= @row['id'] %></dd>
+
+        <dt>名前</dt>
+        <dd><%= @row['name'] %></dd>
+
+        <dt>メール</dt>
+        <dd><%= @row['email'] %></dd>
+      </dl>
+    ERB
+  end
+
+  def test_get_all_users
+    seed_users [
+      {id: 1, name: 'Alice', email: 'alice@example.com'},
+      {id: 2, name: 'Bob', email: 'bob@example.com'}
+    ]
+
+    assert_equal [
+      {'id' => 1, 'name' => 'Alice', 'email' => 'alice@example.com'},
+      {'id' => 2, 'name' => 'Bob', 'email' => 'bob@example.com'}
+    ], User.all
+  end
+
+  def test_users_index_displays_all_users_via_model
+    seed_users([
+      { id: 1, name: 'Alice', email: 'alice@example.com' },
+      { id: 2, name: 'Bob', email: 'bob@example.com' }
+    ])
+
+    router = Router.new
+
+    router.get '/users', to: 'users2#index'
+
+    status, _, body = router.call(env_for('/users'))
+
+    assert_equal    200,       status
+    assert_includes body.join, 'Alice'
+    assert_includes body.join, 'Bob'
+  end
+
+  def test_get_single_user
+    seed_users [
+      {id: 1, name: 'Alice', email: 'alice@example.com'}
+    ]
+
+    assert_equal({'id' => 1, 'name' => 'Alice', 'email' => 'alice@example.com'}, User.find(1))
+  end
+
+  def test_user_not_found
+    assert_raises User::RecordNotFound do
+      User.find(1)
+    end
+  end
+
+  def test_users_show_displays_single_user_via_model
+    seed_users([
+      { id: 1, name: 'Alice', email: 'alice@example.com' }
+    ])
+
+    router = Router.new
+
+    router.get '/users/:id', to: 'users2#show'
+
+    status, _, body = router.call(env_for('/users/1'))
+
+    assert_equal    200,       status
+    assert_includes body.join, 'Alice'
+    assert_includes body.join, 'alice@example.com'
+  end
+
+  def test_users_show_returns_404_when_user_not_found
+    seed_users([])
+
+    router = Router.new
+
+    router.get '/users/:id', to: 'users2#show'
+
+    status, _, _ = router.call(env_for('/users/999'))
+
+    assert_equal 404, status
+  end
+
+  def test_user_search_by_name_via_model
+    seed_users([
+      { id: 1, name: 'Alice', email: 'alice@example.com' }
+    ])
+
+    controller = Users2Controller.new(MyRequest.new(env_for('/users/search?name=Alice')))
+    response   = controller.dispatch(:search)
+
+    assert_equal    200,              response[0]
+    assert_includes response[2].join, 'Alice'
+  end
+
+  private
+
+  def env_for(path, method: 'GET', params: {})
+    path, query = path.split('?')
+
+    body = params.map {|k, v|
+      "#{CGI.escape(k)}=#{CGI.escape(v)}"
+    }.join('&')
+
+    {
+      'PATH_INFO'      => path,
+      'REQUEST_METHOD' => method,
+      'QUERY_STRING'   => query,
+      'rack.input'     => StringIO.new(body)
+    }
+  end
+
+  def write_view(path, html)
+    path = File.join('app/views', path)
+
+    FileUtils.mkdir_p File.dirname(path)
+    File.write path, html
+  end
+
+  def seed_users(users)
+    users.each do |user|
+      User.db.execute <<~SQL, user.values_at(:id, :name, :email)
+        INSERT INTO users (id, name, email)
+        VALUES (?, ?, ?)
+      SQL
+    end
+  end
+end
+```
+
+### 実装コード
+
+```ruby
+# app/models/user.rb
+
+require 'sqlite3'
+
+class User
+  class RecordNotFound < StandardError; end
+
+  def self.db
+    @db ||= SQLite3::Database.new('db/development.sqlite3').tap { it.results_as_hash = true }
+  end
+
+  def self.all
+    db.execute('SELECT id, name, email FROM users')
+  end
+
+  def self.find(id)
+    if user = db.get_first_row('SELECT id, name, email FROM users WHERE id = ?', id)
+      user
+    else
+      raise RecordNotFound
+    end
+  end
+
+  def self.search_by_name(name)
+    db.execute('SELECT id, name, email FROM users WHERE name = ?', name)
+  end
+end
+
+# app/controllers/5_2_users_controller.rb
+
+require_relative 'controller_base'
+require_relative '../models/user'
+
+class Users2Controller < ControllerBase
+  def index
+    @rows = User.all
+
+    render_view '5_2_users/index'
+  end
+
+  def show
+    begin
+      @row = User.find(params['id'])
+      render_view '5_2_users/show'
+    rescue User::RecordNotFound
+      render_text 'NotFound', status: 404
+    end
+  end
+
+  def search
+    @rows = User.search_by_name(params['name'])
+
+    render_view '5_2_users/index'
+  end
+end
+```
+
+## 設計メモ
+
+### なぜModelが必要になったか
+
+Controller でデータの取得や扱いやすい形への成形をしていたため
+
+### Controllerから何が消えたか
+
+DBへの接続と問い合わせ
+
+### Modelに何が集まったか
+
+Controllerから消えたDBへの接続と問い合わせ
+
+### 今のModelの限界は何か
+
+DBを扱うための処理の共通化がされていない
