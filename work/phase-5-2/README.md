@@ -589,7 +589,7 @@ class User
   end
 
   def self.all
-    db.execute('SELECT id, name, email FROM users')
+    db.execute('SELECT id, name, email FROM users').sort_by { it['id'] }
   end
 
   def self.find(id)
