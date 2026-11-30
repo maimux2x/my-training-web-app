@@ -389,7 +389,7 @@ Finished in 0.387121s, 18.0822 runs/s, 43.9139 assertions/s.
 
 ### Modelは何をするクラスか？
 
-DBからデータを取得して扱いやすい形にして返すクラス
+DBからデータを取得して返すクラス
 
 ### Controllerと何が違うのか？
 
@@ -465,7 +465,7 @@ class ModelTest < Minitest::Test
     assert_equal [
       {'id' => 1, 'name' => 'Alice', 'email' => 'alice@example.com'},
       {'id' => 2, 'name' => 'Bob', 'email' => 'bob@example.com'}
-    ], User.all
+    ], User.all.sort_by { it['id'] }
   end
 
   def test_users_index_displays_all_users_via_model
@@ -532,11 +532,11 @@ class ModelTest < Minitest::Test
       { id: 1, name: 'Alice', email: 'alice@example.com' }
     ])
 
-    controller = Users2Controller.new(MyRequest.new(env_for('/users/search?name=Alice')))
-    response   = controller.dispatch(:search)
+    controller      = Users2Controller.new(MyRequest.new(env_for('/users/search?name=Alice')))
+    status, _, body = controller.dispatch(:search)
 
-    assert_equal    200,              response[0]
-    assert_includes response[2].join, 'Alice'
+    assert_equal    200,       status
+    assert_includes body.join, 'Alice'
   end
 
   private
@@ -610,6 +610,9 @@ end
 require_relative 'controller_base'
 require_relative '../models/user'
 
+require_relative 'controller_base'
+require_relative '../models/user'
+
 class Users2Controller < ControllerBase
   def index
     @rows = User.all
@@ -618,12 +621,11 @@ class Users2Controller < ControllerBase
   end
 
   def show
-    begin
-      @row = User.find(params['id'])
-      render_view '5_2_users/show'
-    rescue User::RecordNotFound
-      render_text 'NotFound', status: 404
-    end
+    @row = User.find(params['id'])
+
+    render_view '5_2_users/show'
+  rescue User::RecordNotFound
+    render_text 'NotFound', status: 404
   end
 
   def search
@@ -638,16 +640,16 @@ end
 
 ### なぜModelが必要になったか
 
-Controller でデータの取得や扱いやすい形への成形をしていたため
+分かりません
 
 ### Controllerから何が消えたか
 
-DBへの接続と問い合わせ
+SQL
 
 ### Modelに何が集まったか
 
-Controllerから消えたDBへの接続と問い合わせ
+DBへの接続とSQL
 
 ### 今のModelの限界は何か
 
-DBを扱うための処理の共通化がされていない
+DBを扱うための処理の汎用化がされていない
