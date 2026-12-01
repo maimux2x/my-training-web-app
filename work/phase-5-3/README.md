@@ -86,3 +86,23 @@ ENV['db'] = 'db/test.sqlite3'
 
 allやfindの実行結果を単体で確認することができる
 
+## Step 6: ORMの違和感をConsoleで発見する
+
+- allの戻り値のクラスはArray
+- findの戻り値のクラスはHash
+
+```
+$ bin/console                   
+irb(main):001> users = User.all
+=> [{"id" => 1, "name" => "Lisa", "email" => "lisa@example.com"}, {"id" => 2, "name" => "Alice", "email" => "alice@example.com"}]
+irb(main):002> users.class
+=> Array
+
+user = User.find(1)
+=> {"id" => 1, "name" => "Lisa", "email" => "lisa@example.com"}
+irb(main):004> user.class
+=> Hash
+
+user['name']
+=> "Lisa"
+```
