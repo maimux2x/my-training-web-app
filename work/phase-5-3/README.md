@@ -42,3 +42,42 @@ $ bin/console
 irb(main):001> User
 => User
 ```
+
+## Step 4: DB接続を含めて読み込む
+
+```
+$ bin/console
+irb(main):001> User.all
+=> [{"id" => 1, "name" => "Alice", "email" => "alice@example.com"}]
+irb(main):002> User.find(1)
+=> {"id" => 1, "name" => "Alice", "email" => "alice@example.com"}
+```
+
+```ruby
+# app/controllers/5_1_users_controller.rb
+require_relative 'controller_base'
+
+class Users1Controller < ControllerBase
+  $db = SQLite3::Database.new(ENV['db'] || 'db/development.sqlite3').tap { it.results_as_hash = true }
+
+  # ...
+end
+
+# app/models/user.rb
+
+require 'sqlite3'
+
+class User
+  class RecordNotFound < StandardError; end
+
+  def self.db
+    @db ||= SQLite3::Database.new(ENV['db'] || 'db/development.sqlite3').tap { it.results_as_hash = true }
+  end
+
+  # ...
+end
+
+# test/test_helper.rb
+
+ENV['db'] = 'db/test.sqlite3'
+```
