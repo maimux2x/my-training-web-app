@@ -119,3 +119,54 @@ Finished in 0.080553s, 12.4142 runs/s, 24.8284 assertions/s.
 
 1 runs, 2 assertions, 0 failures, 0 errors, 0 skips
 ```
+
+## Step 4: find もオブジェクトを返すようにする（RED → GREEN）
+
+```ruby
+class RecordToObjectTest < Minitest::Test
+  def test_find_returns_user_object
+    seed_users([
+      {id: 1, name: 'Alice', email: 'alice@example.com'}
+    ])
+
+    assert_equal User2, User2.find(1).class
+  end
+end
+```
+
+```
+# Running:
+
+.F
+
+Finished in 0.113434s, 17.6315 runs/s, 26.4472 assertions/s.
+
+  1) Failure:
+RecordToObjectTest#test_find_returns_user_object [test/record_to_object_test.rb:33]:
+Expected: User2
+  Actual: Hash
+
+2 runs, 3 assertions, 1 failures, 0 errors, 0 skips
+```
+
+```ruby
+class User2
+  def self.find(id)
+    if user = db.get_first_row('SELECT id, name, email FROM users WHERE id = ?', id)
+      User2.new(*user.values)
+    else
+      raise RecordNotFound
+    end
+  end
+end
+```
+
+```
+# Running:
+
+..
+
+Finished in 0.128362s, 15.5810 runs/s, 23.3715 assertions/s.
+
+2 runs, 3 assertions, 0 failures, 0 errors, 0 skips
+```
