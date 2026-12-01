@@ -4,11 +4,15 @@
 
 ### なぜブラウザを開かずにModelを触りたいのか？
 
+確認したいコードをその場で入力して結果を得ることができるから
+
 ### なぜControllerを通さずに User.all を試したいのか？
+
+同上
 
 ### Webリクエストなしで検証できる価値は何か？
 
-3問共通で最小限で確認できるから
+開発が進めやすい
 
 ## Step 2: 最小のConsole起動スクリプトを作る
 
@@ -57,9 +61,9 @@ irb(main):002> User.find(1)
 # app/controllers/5_1_users_controller.rb
 require_relative 'controller_base'
 
-class Users1Controller < ControllerBase
-  $db = SQLite3::Database.new(ENV['db'] || 'db/development.sqlite3').tap { it.results_as_hash = true }
+$db = SQLite3::Database.new(ENV['DB'] || 'db/development.sqlite3').tap { it.results_as_hash = true }
 
+class Users1Controller < ControllerBase
   # ...
 end
 
@@ -71,7 +75,7 @@ class User
   class RecordNotFound < StandardError; end
 
   def self.db
-    @db ||= SQLite3::Database.new(ENV['db'] || 'db/development.sqlite3').tap { it.results_as_hash = true }
+    @db ||= SQLite3::Database.new(ENV['DB'] || 'db/development.sqlite3').tap { it.results_as_hash = true }
   end
 
   # ...
@@ -88,8 +92,7 @@ allやfindの実行結果を単体で確認することができる
 
 ## Step 6: ORMの違和感をConsoleで発見する
 
-- allの戻り値のクラスはArray
-- findの戻り値のクラスはHash
+User.allやUser.find(1)の実行結果のクラスがArrayやHashになっていることに違和感を感じる
 
 ```
 $ bin/console                   
