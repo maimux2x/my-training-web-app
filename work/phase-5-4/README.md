@@ -88,3 +88,34 @@ Finished in 0.058497s, 17.0948 runs/s, 17.0948 assertions/s.
 
 1 runs, 1 assertions, 0 failures, 0 errors, 0 skips
 ```
+
+## Step 3: all をオブジェクト配列にする（REFACTOR）
+
+```ruby
+class RecordToObjectTest < Minitest::Test
+  # ...
+
+  def test_all_returns_array_of_user_object
+    seed_users([
+      {id: 1, name: 'Alice', email: 'alice@example.com'}
+    ])
+
+    users = User2.all
+
+    assert_equal Array, users.class
+    assert_equal User2, users.first.class
+  end
+
+  # ...
+end
+```
+
+```
+# Running:
+
+.
+
+Finished in 0.080553s, 12.4142 runs/s, 24.8284 assertions/s.
+
+1 runs, 2 assertions, 0 failures, 0 errors, 0 skips
+```
