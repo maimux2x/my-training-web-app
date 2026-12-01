@@ -24,3 +24,21 @@ IRB.start
 $ bin/console   
 irb(main):001> 
 ```
+
+## Step 3: アプリケーションコードを読み込む
+
+```
+#!/usr/bin/env ruby
+
+require 'irb'
+
+require_relative '../app/models/user'
+
+IRB.start
+```
+
+```
+$ bin/console
+irb(main):001> User
+=> User
+```
