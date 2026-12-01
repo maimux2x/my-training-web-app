@@ -61,7 +61,7 @@ irb(main):002> User.find(1)
 # app/controllers/5_1_users_controller.rb
 require_relative 'controller_base'
 
-$db = SQLite3::Database.new(ENV['DB'] || 'db/development.sqlite3').tap { it.results_as_hash = true }
+$db = SQLite3::Database.new("db/#{ENV.fetch('APP_ENV', 'development')}.sqlite3").tap { it.results_as_hash = true }
 
 class Users1Controller < ControllerBase
   # ...
@@ -75,7 +75,7 @@ class User
   class RecordNotFound < StandardError; end
 
   def self.db
-    @db ||= SQLite3::Database.new(ENV['DB'] || 'db/development.sqlite3').tap { it.results_as_hash = true }
+    @db ||= SQLite3::Database.new("db/#{ENV.fetch('APP_ENV', 'development')}.sqlite3").tap { it.results_as_hash = true }
   end
 
   # ...
@@ -83,7 +83,7 @@ end
 
 # test/test_helper.rb
 
-ENV['db'] = 'db/test.sqlite3'
+ENV['APP_ENV'] = 'test'
 ```
 
 ## Step 5: Controller経由との違いを観察する
