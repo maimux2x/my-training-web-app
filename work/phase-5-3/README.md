@@ -106,3 +106,13 @@ irb(main):004> user.class
 user['name']
 => "Lisa"
 ```
+
+## Step 7: Consoleを今後の検証手順に組み込む
+
+ガイダンスのみ
+
+## Step 8: Rails console と比較する
+
+Rails consoleはRails環境全体を読み込んで使用できる。
+サンドボックスモードやapp/helperインスタンスにもアクセスできる。
+
