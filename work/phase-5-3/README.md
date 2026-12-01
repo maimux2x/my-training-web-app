@@ -81,3 +81,8 @@ end
 
 ENV['db'] = 'db/test.sqlite3'
 ```
+
+## Step 5: Controller経由との違いを観察する
+
+allやfindの実行結果を単体で確認することができる
+
