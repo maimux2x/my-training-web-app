@@ -352,3 +352,7 @@ Finished in 0.221060s, 18.0946 runs/s, 31.6656 assertions/s.
 ## Step 8: 最小修正で通す（GREEN）
 
 できていた
+
+## Step 9: DBの構造が漏れていないか確認する
+
+残っていない
