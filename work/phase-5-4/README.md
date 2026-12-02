@@ -170,3 +170,33 @@ Finished in 0.128362s, 15.5810 runs/s, 23.3715 assertions/s.
 
 2 runs, 3 assertions, 0 failures, 0 errors, 0 skips
 ```
+
+## Step 5: 属性アクセスの違和感を解消する（RED）
+
+```ruby
+class RecordToObjectTest < Minitest::Test
+  def test_user_object_has_attr_accessor
+    seed_users([
+      {id: 1, name: 'Alice', email: 'alice@example.com'}
+    ])
+
+    user = User2.find(1)
+
+    assert_equal 'Alice', user.name
+  end
+end
+```
+
+```
+..E
+
+Finished in 0.181690s, 16.5116 runs/s, 16.5116 assertions/s.
+
+  1) Error:
+RecordToObjectTest#test_user_object_has_attr_accessor:
+NoMethodError: undefined method 'name' for an instance of User2
+    test/record_to_object_test.rb:43:in 'RecordToObjectTest#test_user_object_has_attr_accessor'
+
+3 runs, 3 assertions, 0 failures, 1 errors, 0 skips
+```
+
