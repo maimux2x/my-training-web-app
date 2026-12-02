@@ -24,10 +24,7 @@ class RecordToObjectTest < Minitest::Test
       {id: 1, name: 'Alice', email: 'alice@example.com'}
     ])
 
-    users = User2.all
-
-    assert_equal User2,   users.first.class
-    assert_equal 'Alice', users.first.name
+    assert_equal 'Alice', User2.all.first.name
   end
 
   private
@@ -107,10 +104,7 @@ class RecordToObjectTest < Minitest::Test
       {id: 1, name: 'Alice', email: 'alice@example.com'}
     ])
 
-    user = User2.find(1)
-
-    assert_equal User2,   user.class
-    assert_equal 'Alice', user.name
+    assert_equal 'Alice', User.find(1).name
   end
 end
 ```
@@ -170,7 +164,7 @@ require_relative '../models/5_4_user'
 
 class Users4Controller < ControllerBase
   def index
-    @rows = User2.all
+    @users = User2.all
 
     render_view '5_4_users/index'
   end
@@ -197,11 +191,11 @@ class RecordToObjectTest < Minitest::Test
           </tr>
         </thead>
         <tbody>
-          <% @rows.each do |row| %>
+          <% @users.each do |user| %>
             <tr>
-            <td><%= row.id %></td>
-            <td><%= row.name %></td>
-            <td><%= row.email %></td>
+            <td><%= user.id %></td>
+            <td><%= user.name %></td>
+            <td><%= user.email %></td>
             </tr>
           <% end %>
         </tbody>
@@ -276,43 +270,7 @@ Finished in 0.221060s, 18.0946 runs/s, 31.6656 assertions/s.
 
 ## Step 11: 最小限の整理を行う（REFACTOR）
 
-SQLでカラム名を指定していたのを `*` ですべて取得するようにした
-
-```ruby
-require 'sqlite3'
-
-class User2
-  class RecordNotFound < StandardError; end
-
-  def self.db
-    @db ||= SQLite3::Database.new("db/#{ENV.fetch('APP_ENV', 'development')}.sqlite3").tap { it.results_as_hash = true }
-  end
-
-  def self.all
-    users = db.execute('SELECT * FROM users')
-
-    users.map {|user|
-      User2.new(*user.values)
-    }
-  end
-
-  def self.find(id)
-    if user = db.get_first_row('SELECT * FROM users WHERE id = ?', id)
-      User2.new(*user.values)
-    else
-      raise RecordNotFound
-    end
-  end
-
-  def initialize(id, name, email)
-    @id    = id
-    @name  = name
-    @email = email
-  end
-
-  attr_reader :id, :name, :email
-end
-```
+SQLでカラム名を指定していたのを修正したいけれど、やり方が分からない。
 
 ## Step 12: 「なぜオブジェクトにしたのか」を言語化する
 
@@ -360,11 +318,11 @@ class RecordToObjectTest < Minitest::Test
           </tr>
         </thead>
         <tbody>
-          <% @rows.each do |row| %>
+          <% @users.each do |user| %>
             <tr>
-            <td><%= row.id %></td>
-            <td><%= row.name %></td>
-            <td><%= row.email %></td>
+            <td><%= user.id %></td>
+            <td><%= user.name %></td>
+            <td><%= user.email %></td>
             </tr>
           <% end %>
         </tbody>
@@ -377,10 +335,7 @@ class RecordToObjectTest < Minitest::Test
       {id: 1, name: 'Alice', email: 'alice@example.com'}
     ])
 
-    users = User2.all
-
-    assert_equal User2,   users.first.class
-    assert_equal 'Alice', users.first.name
+    assert_equal 'Alice', User2.all.first.name
   end
 
   def test_find_returns_user_object
@@ -388,10 +343,7 @@ class RecordToObjectTest < Minitest::Test
       {id: 1, name: 'Alice', email: 'alice@example.com'}
     ])
 
-    user = User2.find(1)
-
-    assert_equal User2,   user.class
-    assert_equal 'Alice', user.name
+    assert_equal 'Alice', User2.find(1).name
   end
 
   def test_user_object_has_attr_accessor_in_view
@@ -459,7 +411,7 @@ class User2
   end
 
   def self.all
-    users = db.execute('SELECT * FROM users')
+    users = db.execute('SELECT id, name, email FROM users')
 
     users.map {|user|
       User2.new(*user.values)
@@ -467,7 +419,7 @@ class User2
   end
 
   def self.find(id)
-    if user = db.get_first_row('SELECT * FROM users WHERE id = ?', id)
+    if user = db.get_first_row('SELECT id, name, email FROM users WHERE id = ?', id)
       User2.new(*user.values)
     else
       raise RecordNotFound
@@ -481,19 +433,6 @@ class User2
   end
 
   attr_reader :id, :name, :email
-end
-
-# app/controllers/5_4_users_controller.rb
-
-require_relative 'controller_base'
-require_relative '../models/5_4_user'
-
-class Users4Controller < ControllerBase
-  def index
-    @rows = User2.all
-
-    render_view '5_4_users/index'
-  end
 end
 ```
 
