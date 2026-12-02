@@ -200,3 +200,21 @@ NoMethodError: undefined method 'name' for an instance of User2
 3 runs, 3 assertions, 0 failures, 1 errors, 0 skips
 ```
 
+## Step 6: 属性アクセサを導入する（GREEN）
+
+```ruby
+class User2
+  # ...
+
+  attr_accessor :id, :name, :email
+end
+```
+
+```# Running:
+
+...
+
+Finished in 0.162028s, 18.5153 runs/s, 24.6871 assertions/s.
+
+3 runs, 4 assertions, 0 failures, 0 errors, 0 skips
+```
