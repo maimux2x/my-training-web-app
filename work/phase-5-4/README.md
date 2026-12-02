@@ -218,3 +218,133 @@ Finished in 0.162028s, 18.5153 runs/s, 24.6871 assertions/s.
 
 3 runs, 4 assertions, 0 failures, 0 errors, 0 skips
 ```
+
+## Viewからの扱いやすさを確認する（RED）
+
+```ruby
+# app/controllers/5_4_users_controller.rb
+
+require_relative 'controller_base'
+require_relative '../models/5_4_user'
+
+class Users4Controller < ControllerBase
+  def index
+    @rows = User2.all
+
+    render_view '5_4_users/index'
+  end
+
+  def show
+    @row = User2.find(params['id'])
+
+    render_view '5_4_users/show'
+  rescue User2::RecordNotFound
+    render_text 'NotFound', status: 404
+  end
+
+  def search
+    @rows = User2.search_by_name(params['name'])
+
+    render_view '5_4_users/index'
+  end
+end
+
+# test/record_to_object_test.rb
+
+require_relative 'test_helper'
+require_relative '../router'
+require_relative '../app/controllers/5_4_users_controller'
+require_relative '../app/models/5_4_user'
+
+class RecordToObjectTest < Minitest::Test
+  def setup
+    # ...
+
+    write_view '5_4_users/index.erb', <<~ERB
+      <table>
+        <thead>
+          <tr>
+            <th>id</th>
+            <th>名前</th>
+            <th>メール</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% @rows.each do |row| %>
+            <tr>
+            <td><%= row.id %></td>
+            <td><%= row.name %></td>
+            <td><%= row.email %></td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    ERB
+
+    write_view '5_4_users/show.erb', <<~ERB
+      <dl>
+        <dt>id</dt>
+        <dd><%= @row.id %></dd>
+
+        <dt>名前</dt>
+        <dd><%= @row.name %></dd>
+
+        <dt>メール</dt>
+        <dd><%= @row.email %></dd>
+      </dl>
+    ERB
+  end
+
+  # ...
+
+  def test_user_object_has_attr_accessor_in_view
+    seed_users([
+      {id: 1, name: 'Alice', email: 'alice@example.com'}
+    ])
+
+    router = Router.new
+
+    router.get '/users', to: 'users4#index'
+
+    status, _, body = router.call(env_for('/users'))
+
+    assert_equal    200,       status
+    assert_includes body.join, 'Alice'
+  end
+
+  private
+
+  def env_for(path, method: 'GET', params: {})
+    path, query = path.split('?')
+
+    body = params.map {|k, v|
+      "#{CGI.escape(k)}=#{CGI.escape(v)}"
+    }.join('&')
+
+    {
+      'PATH_INFO'      => path,
+      'REQUEST_METHOD' => method,
+      'QUERY_STRING'   => query,
+      'rack.input'     => StringIO.new(body)
+    }
+  end
+
+  def write_view(path, html)
+    path = File.join('app/views', path)
+
+    FileUtils.mkdir_p File.dirname(path)
+    File.write path, html
+  end
+
+  # ...
+end
+```
+
+```
+# Running:
+....
+
+Finished in 0.221060s, 18.0946 runs/s, 31.6656 assertions/s.
+
+4 runs, 7 assertions, 0 failures, 0 errors, 0 skips
+```
