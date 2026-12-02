@@ -272,6 +272,42 @@ Finished in 0.221060s, 18.0946 runs/s, 31.6656 assertions/s.
 
 SQLでカラム名を指定していたのを修正したいけれど、やり方が分からない。
 
+```ruby
+require 'sqlite3'
+
+class User2
+  class RecordNotFound < StandardError; end
+
+  def self.db
+    @db ||= SQLite3::Database.new("db/#{ENV.fetch('APP_ENV', 'development')}.sqlite3").tap { it.results_as_hash = true }
+  end
+
+  def self.all
+    rows = db.execute('SELECT * FROM users')
+
+    rows.map {|row|
+      User2.new(row)
+    }
+  end
+
+  def self.find(id)
+    if row = db.get_first_row('SELECT * FROM users WHERE id = ?', id)
+      User2.new(row)
+    else
+      raise RecordNotFound
+    end
+  end
+
+  def initialize(row)
+    @id    = row['id']
+    @name  = row['name']
+    @email = row['email']
+  end
+
+  attr_reader :id, :name, :email
+end
+```
+
 ## Step 12: 「なぜオブジェクトにしたのか」を言語化する
 
 ### なぜ配列やハッシュではダメだったのか
