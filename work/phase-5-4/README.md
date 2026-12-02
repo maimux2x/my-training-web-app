@@ -348,3 +348,7 @@ Finished in 0.221060s, 18.0946 runs/s, 31.6656 assertions/s.
 
 4 runs, 7 assertions, 0 failures, 0 errors, 0 skips
 ```
+
+## Step 8: 最小修正で通す（GREEN）
+
+できていた
