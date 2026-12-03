@@ -166,3 +166,77 @@ NoMethodError: undefined method 'find' for class Post
 
 4 runs, 3 assertions, 0 failures, 1 errors, 0 skips
 ```
+
+## Step 5: 最小の共通化を実装する（GREEN）
+
+```ruby
+# app/models/model_base.rb
+
+require 'sqlite3'
+
+class ModelBase
+  class RecordNotFound < StandardError; end
+
+  def self.db
+    @db ||= SQLite3::Database.new("db/#{ENV.fetch('APP_ENV', 'development')}.sqlite3").tap { it.results_as_hash = true }
+  end
+
+  def self.all
+    db.execute("SELECT * FROM #{quoted_table_name}").map { new(it) }
+  end
+
+  def self.find(id)
+    if row = db.get_first_row("SELECT * FROM #{quoted_table_name} WHERE id = ?", id)
+      new(row)
+    else
+      raise RecordNotFound
+    end
+  end
+
+  def self.quoted_table_name
+    "\"#{self::TABLE.gsub('"', '""')}\""
+  end
+end
+
+# app/models/post.rb
+
+require_relative 'model_base'
+
+class Post < ModelBase
+  TABLE = 'posts'
+
+  def initialize(row)
+    @id    = row['id']
+    @title = row['title']
+    @body  = row['body']
+  end
+
+  attr_reader :id, :title, :body
+end
+
+# app/models/5_4_user.rb
+
+require_relative 'model_base'
+
+class User2 < ModelBase
+  TABLE = 'users'
+
+  def initialize(row)
+    @id    = row['id']
+    @name  = row['name']
+    @email = row['email']
+  end
+
+  attr_reader :id, :name, :email
+end
+```
+
+```
+# Running:
+
+....
+
+Finished in 0.382866s, 10.4475 runs/s, 10.4475 assertions/s.
+
+4 runs, 4 assertions, 0 failures, 0 errors, 0 skips
+```
