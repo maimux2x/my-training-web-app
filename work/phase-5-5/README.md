@@ -81,3 +81,8 @@ Finished in 0.095786s, 10.4400 runs/s, 10.4400 assertions/s.
 
 1 runs, 1 assertions, 0 failures, 0 errors, 0 skips
 ```
+
+## Step 3: 重複を明確にする
+
+initialize のインスタンス変数以外すべて共通している。
+
