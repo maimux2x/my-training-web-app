@@ -248,3 +248,33 @@ Finished in 0.382866s, 10.4475 runs/s, 10.4475 assertions/s.
 ## Step 7: テーブル名の扱いを実装する（GREEN）
 
 対応済み
+
+## Step 8: where を使いたいというテストを書く（RED）
+
+```ruby
+class FinderQueryTest < Minitest::Test
+  def test_where
+    seed_users([
+      {id: 1, name: 'Alice', email: 'alice@example.com'},
+      {id: 2, name: 'Bob', email: 'bob@example.com'}
+    ])
+
+    assert_equal ['Alice'], User2.where(name: 'Alice')
+  end
+end
+```
+
+```
+# Running:
+
+....E
+
+Finished in 0.472321s, 10.5860 runs/s, 8.4688 assertions/s.
+
+  1) Error:
+FinderQueryTest#test_where:
+NoMethodError: undefined method 'where' for class User2
+    test/finder_query_test.rb:68:in 'FinderQueryTest#test_where'
+
+5 runs, 4 assertions, 0 failures, 1 errors, 0 skips
+```
