@@ -46,4 +46,38 @@ test/finder_query_test.rb:2:in 'Kernel#require_relative': cannot load such file 
 	from test/finder_query_test.rb:2:in '<main>'
 ```
 
+## Step 2: Postモデルを最小実装で動かす（GREEN）
 
+```ruby
+require 'sqlite3'
+
+class Post
+  class RecordNotFound < StandardError; end
+
+  def self.db
+    @db ||= SQLite3::Database.new("db/#{ENV.fetch('APP_ENV', 'development')}.sqlite3").tap { it.results_as_hash = true }
+  end
+
+  def self.all
+    db.execute('SELECT * FROM posts').map { new(it) }
+  end
+
+  def initialize(row)
+    @id    = row['id']
+    @title = row['title']
+    @body  = row['body']
+  end
+
+  attr_reader :id, :title, :body
+end
+```
+
+```
+# Running:
+
+.
+
+Finished in 0.095786s, 10.4400 runs/s, 10.4400 assertions/s.
+
+1 runs, 1 assertions, 0 failures, 0 errors, 0 skips
+```
