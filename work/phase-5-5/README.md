@@ -240,3 +240,11 @@ Finished in 0.382866s, 10.4475 runs/s, 10.4475 assertions/s.
 
 4 runs, 4 assertions, 0 failures, 0 errors, 0 skips
 ```
+
+## Step 6: テーブル名の違いに対応する（RED）
+
+対応済み
+
+## Step 7: テーブル名の扱いを実装する（GREEN）
+
+対応済み
