@@ -86,3 +86,83 @@ Finished in 0.095786s, 10.4400 runs/s, 10.4400 assertions/s.
 
 initialize のインスタンス変数以外すべて共通している。
 
+## Step 4: 共通化したいというテストを書く（RED）
+
+```ruby
+# test/finder_query_test.rb
+
+require_relative 'test_helper'
+require_relative '../app/models/post'
+require_relative '../app/models/5_4_user'
+
+class FinderQueryTest < Minitest::Test
+  def setup
+    # ...
+
+    User2.db.execute 'DROP TABLE IF EXISTS users'
+
+    User2.db.execute <<~SQL
+      CREATE TABLE users (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT,
+        email TEXT
+      );
+    SQL
+  end
+
+  # ...
+
+  def test_get_all_users
+    seed_users([
+      {id: 1, name: 'Alice', email: 'alice@example.com'},
+      {id: 2, name: 'Bob', email: 'bob@example.com'}
+    ])
+
+    assert_equal ['Alice', 'Bob'], User2.all.map(&:name)
+  end
+
+  def test_get_single_post
+    seed_posts([
+      {id: 1, title: 'Title1', boby: 'Body1'}
+    ])
+
+    assert_equal 'Title1', Post.find(1).title
+  end
+
+  def test_get_single_user
+    seed_users([
+      {id: 1, name: 'Alice', email: 'alice@example.com'}
+    ])
+
+    assert_equal 'Alice', User2.find(1).name
+  end
+
+  private
+
+  # ...
+
+  def seed_users(users)
+    users.each do |user|
+      User2.db.execute <<~SQL, user.values_at(:id, :name, :email)
+        INSERT INTO users (id, name, email)
+        VALUES (?, ?, ?)
+      SQL
+    end
+  end
+end
+```
+
+```
+# Running:
+
+..E.
+
+Finished in 0.403684s, 9.9087 runs/s, 7.4316 assertions/s.
+
+  1) Error:
+FinderQueryTest#test_get_single_post:
+NoMethodError: undefined method 'find' for class Post
+    test/finder_query_test.rb:51:in 'FinderQueryTest#test_get_single_post'
+
+4 runs, 3 assertions, 0 failures, 1 errors, 0 skips
+```
