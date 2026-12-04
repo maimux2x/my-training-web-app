@@ -306,3 +306,10 @@ Finished in 0.478135s, 10.4573 runs/s, 10.4573 assertions/s.
 
 5 runs, 5 assertions, 0 failures, 0 errors, 0 skips
 ```
+
+## Step 10: all / find / where の共通点を整理する
+
+SQLを組み立ててレコードを取得している
+取得したレコードをオブジェクトに変換している
+
+
