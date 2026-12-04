@@ -278,3 +278,31 @@ NoMethodError: undefined method 'where' for class User2
 
 5 runs, 4 assertions, 0 failures, 1 errors, 0 skips
 ```
+
+## Step 9: where を最小実装する（GREEN）
+
+```ruby
+class ModelBase
+  def self.where(**conditions)
+    placeholders = conditions.map {|k, _|
+      obj = new('_')
+
+      next unless obj.respond_to?(k)
+
+      "#{k} = ?"
+    }.join(' AND ')
+
+    db.execute("SELECT * FROM #{quoted_table_name} WHERE #{placeholders}", conditions.values).map { new(it) }
+  end
+end
+```
+
+```
+# Running:
+
+.....
+
+Finished in 0.478135s, 10.4573 runs/s, 10.4573 assertions/s.
+
+5 runs, 5 assertions, 0 failures, 0 errors, 0 skips
+```
