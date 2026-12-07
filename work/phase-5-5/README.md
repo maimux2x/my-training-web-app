@@ -369,3 +369,200 @@ end
 
 気づいた
 
+## 提出物
+
+### テストコード
+
+```ruby
+require_relative 'test_helper'
+require_relative '../app/models/post'
+require_relative '../app/models/5_4_user'
+
+class FinderQueryTest < Minitest::Test
+  def setup
+    Post.db.execute 'DROP TABLE IF EXISTS posts'
+
+    Post.db.execute <<~SQL
+      CREATE TABLE posts (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        title TEXT,
+        body TEXT
+      );
+    SQL
+
+    User2.db.execute 'DROP TABLE IF EXISTS users'
+
+    User2.db.execute <<~SQL
+      CREATE TABLE users (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT,
+        email TEXT
+      );
+    SQL
+  end
+
+  def test_get_all_posts
+    seed_posts([
+      {id: 1, title: 'Title1', body: 'Body1'},
+      {id: 2, title: 'Title2', body: 'Body1'}
+    ])
+
+    assert_equal ['Title1', 'Title2'], Post.all.map(&:title)
+  end
+
+  def test_get_all_users
+    seed_users([
+      {id: 1, name: 'Alice', email: 'alice@example.com'},
+      {id: 2, name: 'Bob', email: 'bob@example.com'}
+    ])
+
+    assert_equal ['Alice', 'Bob'], User2.all.map(&:name)
+  end
+
+  def test_get_single_post
+    seed_posts([
+      {id: 1, title: 'Title1', body: 'Body1'}
+    ])
+
+    assert_equal 'Title1', Post.find(1).title
+  end
+
+  def test_get_single_user
+    seed_users([
+      {id: 1, name: 'Alice', email: 'alice@example.com'}
+    ])
+
+    assert_equal 'Alice', User2.find(1).name
+  end
+
+  def test_where
+    seed_users([
+      {id: 1, name: 'Alice', email: 'alice@example.com'},
+      {id: 2, name: 'Bob', email: 'bob@example.com'}
+    ])
+
+    assert_equal ['Alice'], User2.where(name: 'Alice', email: 'alice@example.com').map(&:name)
+  end
+
+  def test_where_with_invalid_statement
+    assert_raises ModelBase::StatementInvalid do
+      User2.where(foo: 'Alice')
+    end
+  end
+
+  private
+
+  def seed_posts(posts)
+    posts.each do |post|
+      Post.db.execute <<~SQL, post.values_at(:id, :title, :body)
+        INSERT INTO posts (id, title, body)
+        VALUES (?, ?, ?)
+      SQL
+    end
+  end
+
+  def seed_users(users)
+    users.each do |user|
+      User2.db.execute <<~SQL, user.values_at(:id, :name, :email)
+        INSERT INTO users (id, name, email)
+        VALUES (?, ?, ?)
+      SQL
+    end
+  end
+end
+```
+
+### 実装コード
+
+```ruby
+# app/models/model_base.rb
+
+require 'sqlite3'
+
+class ModelBase
+  class RecordNotFound < StandardError; end
+  class StatementInvalid < StandardError; end
+
+  class << self
+    def db
+      @db ||= SQLite3::Database.new("db/#{ENV.fetch('APP_ENV', 'development')}.sqlite3").tap { it.results_as_hash = true }
+    end
+
+    def all
+      db.execute("SELECT * FROM #{quoted_table_name}").map { new(it) }
+    end
+
+    def find(id)
+      if row = db.get_first_row("SELECT * FROM #{quoted_table_name} WHERE id = ?", id)
+        new(row)
+      else
+        raise RecordNotFound
+      end
+    end
+
+    def where(**conditions)
+      placeholders = conditions.map {|k, _|
+        "#{k} = ?"
+      }.join(' AND ')
+
+      if conditions.keys.all? { self::COLUMNS.include?(it) }
+        db.execute("SELECT * FROM #{quoted_table_name} WHERE #{placeholders}", conditions.values).map { new(it) }
+      else
+        raise StatementInvalid
+      end
+    end
+
+    def quoted_table_name
+      "\"#{self::TABLE.gsub('"', '""')}\""
+    end
+  end
+
+  def initialize(row)
+    self.class::COLUMNS.each do |col|
+      instance_variable_set "@#{col}", row[col.to_s]
+
+      next if self.class.method_defined?(col)
+
+      self.class.define_method(col) { instance_variable_get "@#{col}" }
+    end
+  end
+end
+
+# app/models/5_4_user.rb
+
+require_relative 'model_base'
+
+class User2 < ModelBase
+  TABLE   = 'users'
+  COLUMNS = %i[id name email]
+end
+
+# app/models/post.rb
+
+require_relative 'model_base'
+
+class Post < ModelBase
+  TABLE   = 'posts'
+  COLUMNS = %i[id title body]
+end
+```
+
+## 設計メモ
+
+### なぜ共通化が必要になったか
+
+モデルが増えるとモデルごとにSQLを書く必要がある実装になっていたため
+
+### 何を共通化したか
+
+- DBの接続
+- データを取得するためのメソッド
+- initializeとゲッターメソッドの定義
+
+### 何をModel固有に残したか
+
+モデルと対応するテーブル名とカラム名
+
+### ORMの「Query」とは何か
+
+SQLのクエリをオブジェクトにしたもの（まだ対応していない）
