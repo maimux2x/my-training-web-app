@@ -312,4 +312,41 @@ Finished in 0.478135s, 10.4573 runs/s, 10.4573 assertions/s.
 SQLを組み立ててレコードを取得している
 取得したレコードをオブジェクトに変換している
 
+## Step 11: Finder処理を整理する（REFACTOR）
 
+```ruby
+require 'sqlite3'
+
+class ModelBase
+  class RecordNotFound < StandardError; end
+  class StatementInvalid < StandardError; end
+
+  class << self
+    # ...
+
+    def where(**conditions)
+      placeholders = conditions.map {|k, _|
+        "#{k} = ?"
+      }.join(' AND ')
+
+      if conditions.keys.all? { self::COLUMNS.include?(it) }
+        db.execute("SELECT * FROM #{quoted_table_name} WHERE #{placeholders}", conditions.values).map { new(it) }
+      else
+        raise StatementInvalid
+      end
+    end
+
+    # ...
+  end
+
+  def initialize(row)
+    self.class::COLUMNS.each do |col|
+      instance_variable_set "@#{col}", row[col.to_s]
+
+      next if self.class.method_defined?(col)
+
+      self.class.define_method(col) { instance_variable_get "@#{col}" }
+    end
+  end
+end
+```
