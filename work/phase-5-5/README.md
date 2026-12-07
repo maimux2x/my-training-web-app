@@ -259,7 +259,7 @@ class FinderQueryTest < Minitest::Test
       {id: 2, name: 'Bob', email: 'bob@example.com'}
     ])
 
-    assert_equal ['Alice'], User2.where(name: 'Alice')
+    assert_equal ['Alice'], User2.where(name: 'Alice', email: 'alice@example.com')
   end
 end
 ```
@@ -350,3 +350,18 @@ class ModelBase
   end
 end
 ```
+
+## Step 12: APIの自然さを確認する
+
+### User.all は自然か？
+
+はい
+
+### User.where は直感的か？
+
+直感的かというと微妙
+
+### User.find は一貫しているか？
+
+はい
+
