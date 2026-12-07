@@ -367,7 +367,7 @@ end
 
 ## Step 13: 「Query」という概念に気づく
 
-気づいた
+SQLの部分をQueryクラスにできそうという感じたが、まだ具体的にどういう実装にできるかは考えられていない
 
 ## 提出物
 
@@ -481,7 +481,7 @@ require 'sqlite3'
 
 class ModelBase
   class RecordNotFound < StandardError; end
-  class StatementInvalid < StandardError; end
+  class ColumnInvalid < StandardError; end
 
   class << self
     def db
@@ -501,19 +501,21 @@ class ModelBase
     end
 
     def where(**conditions)
-      placeholders = conditions.map {|k, _|
-        "#{k} = ?"
+      placeholders = conditions.keys.map {|k|
+        raise ColumnInvalid unless self::COLUMNS.include?(k)
+
+        "#{quote(k.to_s)} = ?"
       }.join(' AND ')
 
-      if conditions.keys.all? { self::COLUMNS.include?(it) }
-        db.execute("SELECT * FROM #{quoted_table_name} WHERE #{placeholders}", conditions.values).map { new(it) }
-      else
-        raise StatementInvalid
-      end
+      db.execute("SELECT * FROM #{quoted_table_name} WHERE #{placeholders}", conditions.values).map { new(it) }
+    end
+
+    def quote(name)
+      "\"#{name.gsub('"', '""')}\""
     end
 
     def quoted_table_name
-      "\"#{self::TABLE.gsub('"', '""')}\""
+      quote(self::TABLE)
     end
   end
 
@@ -523,7 +525,7 @@ class ModelBase
 
       next if self.class.method_defined?(col)
 
-      self.class.define_method(col) { instance_variable_get "@#{col}" }
+      self.class.attr_reader col
     end
   end
 end
