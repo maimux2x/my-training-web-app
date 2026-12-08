@@ -483,16 +483,24 @@ class ModelBase
   class RecordNotFound < StandardError; end
   class ColumnInvalid < StandardError; end
 
+  @column_names = []
+
   class << self
+    def inherited(subclass)
+      subclass.instance_variable_set :@column_names, @column_names.dup
+    end
+
     def column(name)
-      columns << name
+      name = name.to_s
 
-      attr_reader name
+      column_names << name
+
+      define_method name do
+        @attrs[name]
+      end
     end
 
-    def columns
-      @columns ||= []
-    end
+    def column_names = @column_names
 
     def db
       @db ||= SQLite3::Database.new("db/#{ENV.fetch('APP_ENV', 'development')}.sqlite3").tap { it.results_as_hash = true }
@@ -512,7 +520,7 @@ class ModelBase
 
     def where(**conditions)
       placeholders = conditions.keys.map {|k|
-        raise ColumnInvalid unless columns.include?(k)
+        raise ColumnInvalid unless column_names.include?(k.to_s)
 
         "#{quote(k.to_s)} = ?"
       }.join(' AND ')
@@ -521,31 +529,37 @@ class ModelBase
     end
 
     def quote(name)
-      "\"#{name.gsub('"', '""')}\""
+      %("#{name.gsub('"', '""')}")
     end
 
     def quoted_table_name
-      quote(self::TABLE)
+      quote(self::TABLE_NAME)
     end
   end
 
   def initialize(row)
-    self.class.columns.map(&:to_s).each do |col|
-      instance_variable_set "@#{col}", row[col]
-    end
+    @attrs = row.slice(*self.class.column_names)
   end
+end
+
+# app/models/5_4_user_3.rb
+
+require_relative 'model_base'
+
+class User3 < ModelBase
+  TABLE_NAME = 'users'
+
+  column :id
+  column :name
+  column :email
 end
 
 # app/models/5_4_user.rb
 
 require_relative 'model_base'
+require_relative '5_4_user_3'
 
-class User2 < ModelBase
-  TABLE = 'users'
-
-  column :id
-  column :name
-  column :email
+class User2 < User3
 end
 
 # app/models/post.rb
