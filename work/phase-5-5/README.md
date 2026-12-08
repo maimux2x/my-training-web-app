@@ -484,6 +484,16 @@ class ModelBase
   class ColumnInvalid < StandardError; end
 
   class << self
+    def column(name)
+      columns << name
+
+      attr_reader name
+    end
+
+    def columns
+      @columns ||= []
+    end
+
     def db
       @db ||= SQLite3::Database.new("db/#{ENV.fetch('APP_ENV', 'development')}.sqlite3").tap { it.results_as_hash = true }
     end
@@ -502,7 +512,7 @@ class ModelBase
 
     def where(**conditions)
       placeholders = conditions.keys.map {|k|
-        raise ColumnInvalid unless self::COLUMNS.include?(k)
+        raise ColumnInvalid unless columns.include?(k)
 
         "#{quote(k.to_s)} = ?"
       }.join(' AND ')
@@ -520,12 +530,8 @@ class ModelBase
   end
 
   def initialize(row)
-    self.class::COLUMNS.each do |col|
-      instance_variable_set "@#{col}", row[col.to_s]
-
-      next if self.class.method_defined?(col)
-
-      self.class.attr_reader col
+    self.class.columns.map(&:to_s).each do |col|
+      instance_variable_set "@#{col}", row[col]
     end
   end
 end
@@ -535,8 +541,11 @@ end
 require_relative 'model_base'
 
 class User2 < ModelBase
-  TABLE   = 'users'
-  COLUMNS = %i[id name email]
+  TABLE = 'users'
+
+  column :id
+  column :name
+  column :email
 end
 
 # app/models/post.rb
@@ -544,8 +553,11 @@ end
 require_relative 'model_base'
 
 class Post < ModelBase
-  TABLE   = 'posts'
-  COLUMNS = %i[id title body]
+  TABLE = 'posts'
+
+  column :id
+  column :title
+  column :body
 end
 ```
 
