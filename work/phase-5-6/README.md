@@ -42,3 +42,42 @@ NoMethodError: undefined method 'create' for class User4
 
 1 runs, 0 assertions, 0 failures, 1 errors, 0 skips
 ```
+
+## Step 2: INSERTを最小実装する（GREEN）
+
+```ruby
+# app/models/model_base.rb
+
+class ModelBase
+  class << self
+    # ...
+
+    def create(**attrs)
+      placeholders = Array.new(attrs.length, '?').join(', ')
+
+      columns = attrs.keys.map {|k|
+        raise ColumnInvalid unless column_names.include?(k.to_s)
+
+        "#{quote(k.to_s)}"
+      }.join(', ')
+
+      db.execute <<~SQL, attrs.values
+        INSERT INTO #{quoted_table_name} (#{columns})
+        VALUES (#{placeholders})
+      SQL
+    end
+
+    # ...
+  end
+end
+```
+
+```
+# Running:
+
+.
+
+Finished in 0.076682s, 13.0408 runs/s, 13.0408 assertions/s.
+
+1 runs, 1 assertions, 0 failures, 0 errors, 0 skips
+```
