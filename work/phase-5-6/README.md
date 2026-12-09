@@ -147,3 +147,68 @@ NoMethodError: undefined method 'save' for an instance of User4
 
 2 runs, 1 assertions, 0 failures, 1 errors, 0 skips
 ```
+
+## Step 5: save（INSERT）を実装する（GREEN）
+
+```ruby
+class ModelBase
+  # ...
+  class << self
+    # ...
+
+    def column(name)
+      name = name.to_sym
+
+      column_names << name
+
+      define_method name do
+        @attrs[name]
+      end
+    end
+
+    # ...
+
+    def create(**attrs)
+      record = new(**attrs)
+
+      record.save
+      record
+    end
+
+    # ...
+  end
+
+  def initialize(row)
+    @attrs = row.transform_keys(&:to_sym).slice(*self.class.column_names)
+  end
+
+  def save
+    placeholders = Array.new(@attrs.length, '?').join(', ')
+
+    columns = @attrs.keys.map {|k|
+      raise ColumnInvalid unless self.class.column_names.include?(k)
+
+      self.class.quote(k.to_s)
+    }.join(', ')
+
+    @attrs = self.class.db.get_first_row(<<~SQL, @attrs.values).transform_keys(&:to_sym)
+      INSERT INTO #{self.class.quoted_table_name} (#{columns})
+      VALUES (#{placeholders})
+      RETURNING *
+    SQL
+
+    true
+  end
+end
+```
+
+```
+# Running:
+
+..
+
+Finished in 0.112299s, 17.8096 runs/s, 26.7143 assertions/s.
+
+2 runs, 3 assertions, 0 failures, 0 errors, 0 skips
+```
+
