@@ -81,3 +81,41 @@ Finished in 0.076682s, 13.0408 runs/s, 13.0408 assertions/s.
 
 1 runs, 1 assertions, 0 failures, 0 errors, 0 skips
 ```
+
+## Step 3: オブジェクトとDBのズレに気づく
+
+```ruby
+class PersistenceTest < Minitest::Test
+  # ...
+
+  def test_create
+    user = User4.create(name: 'Alice')
+
+    assert_equal 'Alice', User4.find(user.id).name
+  end
+end
+```
+
+```ruby
+class ModelBase
+  class << self
+    def create(**attrs)
+      placeholders = Array.new(attrs.length, '?').join(', ')
+
+      columns = attrs.keys.map {|k|
+        raise ColumnInvalid unless column_names.include?(k.to_s)
+
+        "#{quote(k.to_s)}"
+      }.join(', ')
+
+      new(db.get_first_row(<<~SQL, attrs.values))
+        INSERT INTO #{quoted_table_name} (#{columns})
+        VALUES (#{placeholders})
+        RETURNING *
+      SQL
+    end
+  end
+end
+```
+
+今までは保存した値を捨てていたが、保存した結果をモデルのインスタンスとして返すようにした
