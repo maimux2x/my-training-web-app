@@ -119,3 +119,31 @@ end
 ```
 
 今までは保存した値を捨てていたが、保存した結果をモデルのインスタンスとして返すようにした
+
+## Step 4: save を使いたいというテストを書く（RED）
+
+```ruby
+class PersistenceTest < Minitest::Test
+  # ...
+
+  def test_save
+    user = User4.new(name: 'Alice')
+
+    assert user.save
+    assert_equal 'Alice', User4.find(user.id).name
+  end
+end
+```
+
+```
+.E
+
+Finished in 0.116662s, 17.1435 runs/s, 8.5718 assertions/s.
+
+  1) Error:
+PersistenceTest#test_save:
+NoMethodError: undefined method 'save' for an instance of User4
+    test/persistence_test.rb:27:in 'PersistenceTest#test_save'
+
+2 runs, 1 assertions, 0 failures, 1 errors, 0 skips
+```
