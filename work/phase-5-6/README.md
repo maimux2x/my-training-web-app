@@ -212,3 +212,48 @@ Finished in 0.112299s, 17.8096 runs/s, 26.7143 assertions/s.
 2 runs, 3 assertions, 0 failures, 0 errors, 0 skips
 ```
 
+## Step 6: 既存レコードを更新したいというテストを書く（RED）
+
+```ruby
+class PersistenceTest < Minitest::Test
+  # ...
+
+  def test_update
+    seed_users [{id: 1, name: 'Alice', email: 'alice@email.com'}]
+
+    user = User4.find(1)
+
+    user.email = 'update@email.com'
+
+    assert user.save
+
+    assert_equal 'update@email.com', User4.find(1).email
+  end
+
+  private
+
+  def seed_users(users)
+    users.each do |user|
+      User4.db.execute <<~SQL, user.values
+        INSERT INTO users ('id', 'name', 'email')
+        VALUES(?, ?, ?)
+      SQL
+    end
+  end
+end
+```
+
+```
+# Running:
+
+E..
+
+Finished in 0.279971s, 10.7154 runs/s, 10.7154 assertions/s.
+
+  1) Error:
+PersistenceTest#test_update:
+NoMethodError: undefined method 'email=' for an instance of User4
+    test/persistence_test.rb:36:in 'PersistenceTest#test_update'
+
+3 runs, 3 assertions, 0 failures, 1 errors, 0 skips
+```
