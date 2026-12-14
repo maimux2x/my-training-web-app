@@ -382,3 +382,35 @@ save 内で新規作成と更新を行っている
 ## Step 10: 状態による分岐を実装する（GREEN）
 
 対応済み
+
+## Step 11: destroy を使いたいというテストを書く（RED）
+
+```ruby
+  def test_destroy
+    seed_users [{id: 1, name: 'Alice', email: 'alice@email.com'}]
+
+    user = User4.find(1)
+
+    user.destroy
+
+    assert_raises RecordNotFound do
+      User4.find 1
+    end
+  end
+```
+
+```
+# Running:
+
+...E
+
+Finished in 0.220021s, 18.1801 runs/s, 22.7251 assertions/s.
+
+  1) Error:
+PersistenceTest#test_destroy:
+NoMethodError: undefined method 'destroy' for an instance of User4
+    test/persistence_test.rb:48:in 'PersistenceTest#test_destroy'
+
+4 runs, 5 assertions, 0 failures, 1 errors, 0 skips
+```
+
