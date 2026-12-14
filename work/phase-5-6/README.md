@@ -508,8 +508,7 @@ class PersistenceTest < Minitest::Test
   def test_update
     seed_users [id: 1, name: 'Alice', email: 'alice@email.com']
 
-    user = User4.find(1)
-
+    user       = User4.find(1)
     user.email = 'update@email.com'
 
     assert user.save
@@ -530,6 +529,10 @@ class PersistenceTest < Minitest::Test
 
     assert_raises FrozenError do
       user.email = 'update@email.com'
+    end
+
+    assert_raises FrozenError do
+      user.save
     end
   end
 
@@ -555,7 +558,6 @@ require 'sqlite3'
 
 class ModelBase
   class RecordNotFound < StandardError; end
-  class ColumnInvalid < StandardError; end
 
   @column_names = []
 
@@ -617,8 +619,6 @@ class ModelBase
 
     def where(**conditions)
       placeholders = conditions.keys.map {|k|
-        raise ColumnInvalid unless column_names.include?(k)
-
         "#{quote(k.to_s)} = ?"
       }.join(' AND ')
 
@@ -653,6 +653,8 @@ class ModelBase
   end
 
   def save
+    raise FrozenError if frozen?
+
     if new_record?
       placeholders = Array.new(@attrs.length, '?').join(', ')
 
