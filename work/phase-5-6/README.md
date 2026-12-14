@@ -441,3 +441,8 @@ Finished in 0.246334s, 16.2381 runs/s, 24.3572 assertions/s.
 
 4 runs, 6 assertions, 0 failures, 0 errors, 0 skips
 ```
+
+## Step 13: オブジェクト状態の扱いを考える
+
+- destroy 後のオブジェクトは freeze して更新不可にした
+- save 後のオブジェクトはインスタンス変数の値を書き換え可能で再度saveしないとDBには保存されない
