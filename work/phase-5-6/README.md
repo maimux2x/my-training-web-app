@@ -414,3 +414,30 @@ NoMethodError: undefined method 'destroy' for an instance of User4
 4 runs, 5 assertions, 0 failures, 1 errors, 0 skips
 ```
 
+## Step 12: DELETEを実装する（GREEN）
+
+```ruby
+  def destroy
+    record = self.class.db.execute <<~SQL, id
+      DELETE FROM #{self.class.quoted_table_name}
+      WHERE id = ?
+      RETURNING *
+    SQL
+
+    remove_instance_variable :@attrs
+    remove_instance_variable :@new_record
+
+    freeze
+    record
+  end
+```
+
+```
+# Running:
+
+....
+
+Finished in 0.246334s, 16.2381 runs/s, 24.3572 assertions/s.
+
+4 runs, 6 assertions, 0 failures, 0 errors, 0 skips
+```
