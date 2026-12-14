@@ -469,3 +469,256 @@ update は既存データの更新
 ### ORMの難しさはどこにあるか
 
 新規・既存・削除済みのどの状態にあるかを判断してオブジェクトを扱う必要がある部分。
+
+## 提出物
+
+### テストコード
+
+```ruby
+require_relative 'test_helper'
+require_relative '../app/models/model_base'
+require_relative '../app/models/5_6_user'
+
+class PersistenceTest < Minitest::Test
+  def setup
+    User4.db.execute 'DROP TABLE IF EXISTS users'
+
+    User4.db.execute <<~SQL
+      CREATE TABLE users (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT,
+        email TEXT
+      )
+    SQL
+  end
+
+  def test_create
+    user = User4.create(name: 'Alice')
+
+    assert_equal 'Alice', User4.find(user.id).name
+  end
+
+  def test_save
+    user = User4.new(id: 1, name: 'Alice')
+
+    assert user.save
+    assert_equal 'Alice', User4.find(user.id).name
+  end
+
+  def test_update
+    seed_users [id: 1, name: 'Alice', email: 'alice@email.com']
+
+    user = User4.find(1)
+
+    user.email = 'update@email.com'
+
+    assert user.save
+
+    assert_equal 'update@email.com', User4.find(1).email
+  end
+
+  def test_destroy
+    seed_users [id: 1, name: 'Alice', email: 'alice@email.com']
+
+    user = User4.find(1)
+
+    user.destroy
+
+    assert_raises ModelBase::RecordNotFound do
+      User4.find 1
+    end
+
+    assert_raises FrozenError do
+      user.email = 'update@email.com'
+    end
+  end
+
+  private
+
+  def seed_users(users)
+    users.each do |user|
+      User4.db.execute <<~SQL, user.values
+      INSERT INTO users (#{user.keys.map(&:to_s).join(', ')})
+        VALUES(?, ?, ?)
+      SQL
+    end
+  end
+end
+```
+
+### 実装コード
+
+```ruby
+# app/models/model_base.rb
+
+require 'sqlite3'
+
+class ModelBase
+  class RecordNotFound < StandardError; end
+  class ColumnInvalid < StandardError; end
+
+  @column_names = []
+
+  class << self
+    def inherited(subclass)
+      subclass.instance_variable_set :@column_names, @column_names.dup
+    end
+
+    def column(name)
+      name = name.to_sym
+
+      column_names << name
+
+      define_method name do
+        @attrs[name]
+      end
+
+      define_method "#{name}=" do |v|
+        if frozen?
+          raise FrozenError
+        else
+          @attrs[name] = v
+        end
+      end
+    end
+
+    def column_names = @column_names
+
+    def db
+      @db ||= SQLite3::Database.new("db/#{ENV.fetch('APP_ENV', 'development')}.sqlite3").tap { it.results_as_hash = true }
+    end
+
+    def create(**attrs)
+      record = new(**attrs)
+
+      record.save
+      record
+    end
+
+    def all
+      db.execute("SELECT * FROM #{quoted_table_name}").map {
+        record            = new(it)
+        record.new_record = false
+
+        record
+      }
+    end
+
+    def find(id)
+      if row = db.get_first_row("SELECT * FROM #{quoted_table_name} WHERE id = ?", id)
+        record            = new(row)
+        record.new_record = false
+
+        record
+      else
+        raise RecordNotFound
+      end
+    end
+
+    def where(**conditions)
+      placeholders = conditions.keys.map {|k|
+        raise ColumnInvalid unless column_names.include?(k)
+
+        "#{quote(k.to_s)} = ?"
+      }.join(' AND ')
+
+      db.execute("SELECT * FROM #{quoted_table_name} WHERE #{placeholders}", conditions.values).map {
+        record            = new(it)
+        record.new_record = false
+
+        record
+      }
+    end
+
+    def quote(name)
+      %("#{name.gsub('"', '""')}")
+    end
+
+    def quoted_table_name
+      quote(self::TABLE_NAME)
+    end
+  end
+
+  def initialize(row = {})
+    @attrs      = row.transform_keys(&:to_sym).slice(*self.class.column_names)
+    @new_record = true
+  end
+
+  def new_record?
+    @new_record
+  end
+
+  def new_record=(value)
+    @new_record = value
+  end
+
+  def save
+    if new_record?
+      placeholders = Array.new(@attrs.length, '?').join(', ')
+
+      columns = @attrs.keys.map {|k|
+        self.class.quote(k.to_s)
+      }.join(', ')
+
+      @attrs = self.class.db.get_first_row(<<~SQL, @attrs.values).transform_keys(&:to_sym)
+        INSERT INTO #{self.class.quoted_table_name} (#{columns})
+        VALUES (#{placeholders})
+        RETURNING *
+      SQL
+
+      self.new_record = false
+    else
+      assignments = @attrs.keys.map {|k|
+        "#{self.class.quote(k.to_s)} = ?"
+      }.join(', ')
+
+      @attrs = self.class.db.get_first_row(<<~SQL, @attrs.values).transform_keys(&:to_sym)
+        UPDATE #{self.class.quoted_table_name}
+        SET #{assignments}
+        RETURNING *
+      SQL
+    end
+
+    true
+  end
+
+  def destroy
+    self.class.db.execute <<~SQL, id
+      DELETE FROM #{self.class.quoted_table_name}
+      WHERE id = ?
+    SQL
+
+    freeze
+  end
+end
+
+# app/models/5_6_user.rb
+
+require_relative 'model_base'
+
+class User4 < ModelBase
+  TABLE_NAME = 'users'
+
+  column :id
+  column :name
+  column :email
+end
+```
+
+### 設計メモ
+
+#### saveは何をしているか
+
+Step15で回答済み
+
+#### なぜ状態管理が必要か
+
+Step15で回答済み
+
+#### ORMの難しさはどこか
+
+Step15で回答済み
+
+#### 今の実装の限界は何か
+
+分かりません。
