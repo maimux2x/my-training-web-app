@@ -444,7 +444,7 @@ Finished in 0.246334s, 16.2381 runs/s, 24.3572 assertions/s.
 
 ## Step 13: オブジェクト状態の扱いを考える
 
-- destroy 後のオブジェクトは freeze して更新不可にした
+- destroy 後のオブジェクトはDBのデータとは違って削除されない
 - save 後のオブジェクトはインスタンス変数の値を書き換え可能で再度saveしないとDBには保存されない
 
 ## Step 14: 最小限の整理を行う（REFACTOR）
@@ -464,11 +464,11 @@ update は既存データの更新
 
 ### なぜ状態管理が必要か
 
-新規か既存、削除済みかを判断するため。
+新規か既存かを判断するため。
 
 ### ORMの難しさはどこにあるか
 
-新規・既存・削除済みのどの状態にあるかを判断してオブジェクトを扱う必要がある部分。
+新規・既存のどの状態にあるかを判断してオブジェクトを扱う必要がある部分。
 
 ## 提出物
 
@@ -526,14 +526,6 @@ class PersistenceTest < Minitest::Test
     assert_raises ModelBase::RecordNotFound do
       User4.find 1
     end
-
-    assert_raises FrozenError do
-      user.email = 'update@email.com'
-    end
-
-    assert_raises FrozenError do
-      user.save
-    end
   end
 
   private
@@ -576,11 +568,7 @@ class ModelBase
       end
 
       define_method "#{name}=" do |v|
-        if frozen?
-          raise FrozenError
-        else
-          @attrs[name] = v
-        end
+        @attrs[name] = v
       end
     end
 
@@ -653,8 +641,6 @@ class ModelBase
   end
 
   def save
-    raise FrozenError if frozen?
-
     if new_record?
       placeholders = Array.new(@attrs.length, '?').join(', ')
 
