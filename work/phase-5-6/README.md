@@ -371,3 +371,7 @@ class ModelBase
 end
 ```
 
+## Step 8: saveが2つの責務を持つことに気づく
+
+save 内で新規作成と更新を行っている
+
