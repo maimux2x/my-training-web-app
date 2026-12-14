@@ -257,3 +257,117 @@ NoMethodError: undefined method 'email=' for an instance of User4
 
 3 runs, 3 assertions, 0 failures, 1 errors, 0 skips
 ```
+
+## Step 7: UPDATEを最小実装する（GREEN）
+
+```ruby
+require 'sqlite3'
+
+class ModelBase
+  # ...
+
+  class << self
+    # ...
+
+    def column(name)
+      name = name.to_sym
+
+      column_names << name
+
+      define_method name do
+        @attrs[name]
+      end
+
+      define_method "#{name}=" do |v|
+        @attrs[name] = v
+      end
+    end
+
+    # ...
+
+    def all
+      db.execute("SELECT * FROM #{quoted_table_name}").map {
+        record = new(it)
+
+        record.new_record = false
+
+        record
+      }
+    end
+
+    def find(id)
+      if row = db.get_first_row("SELECT * FROM #{quoted_table_name} WHERE id = ?", id)
+        record = new(row)
+
+        record.new_record = false
+
+        record
+      else
+        raise RecordNotFound
+      end
+    end
+
+    def where(**conditions)
+      placeholders = conditions.keys.map {|k|
+        raise ColumnInvalid unless column_names.include?(k)
+
+        "#{quote(k.to_s)} = ?"
+      }.join(' AND ')
+
+      db.execute("SELECT * FROM #{quoted_table_name} WHERE #{placeholders}", conditions.values).map {
+        record = new(it)
+
+        record.new_record = false
+
+        record
+      }
+    end
+
+    # ...
+  end
+
+  def initialize(row)
+    @attrs      = row.transform_keys(&:to_sym).slice(*self.class.column_names)
+    @new_record = true
+  end
+
+  def new_record?
+    @new_record
+  end
+
+  def new_record=(value)
+    @new_record = value
+  end
+
+  def save
+    if new_record?
+      placeholders = Array.new(@attrs.length, '?').join(', ')
+
+      columns = @attrs.keys.map {|k|
+        self.class.quote(k.to_s)
+      }.join(', ')
+
+      @attrs = self.class.db.get_first_row(<<~SQL, @attrs.values).transform_keys(&:to_sym)
+        INSERT INTO #{self.class.quoted_table_name} (#{columns})
+        VALUES (#{placeholders})
+        RETURNING *
+      SQL
+
+      self.new_record = false
+    else
+      assignments = @attrs.keys.map {|k|
+        "#{self.class.quote(k.to_s)} = ?"
+      }.join(', ')
+
+      @attrs = self.class.db.get_first_row(<<~SQL, @attrs.values).transform_keys(&:to_sym)
+        UPDATE #{self.class.quoted_table_name}
+        SET #{assignments}
+        RETURNING *
+      SQL
+    end
+
+    true
+  end
+end
+```
+
