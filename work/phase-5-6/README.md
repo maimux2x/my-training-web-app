@@ -578,10 +578,7 @@ class BaseModel
     end
 
     def create(**attrs)
-      record = new(**attrs)
-
-      record.save
-      record
+      new(**attrs).tap(&:save)
     end
 
     def all
