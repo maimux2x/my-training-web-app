@@ -583,19 +583,13 @@ class BaseModel
 
     def all
       db.execute("SELECT * FROM #{quoted_table_name}").map {
-        record            = new(**it.transform_keys(&:to_sym))
-        record.new_record = false
-
-        record
+        build_from_row(it)
       }
     end
 
     def find(id)
       if row = db.get_first_row("SELECT * FROM #{quoted_table_name} WHERE id = ?", id)
-        record            = new(**row.transform_keys(&:to_sym))
-        record.new_record = false
-
-        record
+        build_from_row(row)
       else
         raise RecordNotFound
       end
@@ -609,10 +603,7 @@ class BaseModel
       }.join(' AND ')
 
       db.execute("SELECT * FROM #{quoted_table_name} WHERE #{placeholders}", conditions.values).map {
-        record            = new(**it.transform_keys(&:to_sym))
-        record.new_record = false
-
-        record
+        build_from_row(it)
       }
     end
 
@@ -622,6 +613,10 @@ class BaseModel
 
     def quoted_table_name
       quote(self::TABLE_NAME)
+    end
+
+    def build_from_row(row)
+      new(**row.transform_keys(&:to_sym)).tap { it.new_record = false }
     end
   end
 
