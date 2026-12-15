@@ -550,18 +550,19 @@ require 'sqlite3'
 
 class ModelBase
   class RecordNotFound < StandardError; end
+  class UnknownAttributeError < StandardError; end
 
-  @column_names = []
+  @attribute_names = []
 
   class << self
     def inherited(subclass)
-      subclass.instance_variable_set :@column_names, @column_names.dup
+      subclass.instance_variable_set :@attribute_names, @attribute_names.dup
     end
 
-    def column(name)
+    def attribute(name)
       name = name.to_sym
 
-      column_names << name
+      attribute_names << name
 
       define_method name do
         @attrs[name]
@@ -572,7 +573,7 @@ class ModelBase
       end
     end
 
-    def column_names = @column_names
+    def attribute_names = @attribute_names
 
     def db
       @db ||= SQLite3::Database.new("db/#{ENV.fetch('APP_ENV', 'development')}.sqlite3").tap { it.results_as_hash = true }
@@ -587,7 +588,7 @@ class ModelBase
 
     def all
       db.execute("SELECT * FROM #{quoted_table_name}").map {
-        record            = new(it)
+        record            = new(**it.transform_keys(&:to_sym))
         record.new_record = false
 
         record
@@ -596,7 +597,7 @@ class ModelBase
 
     def find(id)
       if row = db.get_first_row("SELECT * FROM #{quoted_table_name} WHERE id = ?", id)
-        record            = new(row)
+        record            = new(**row.transform_keys(&:to_sym))
         record.new_record = false
 
         record
@@ -607,11 +608,13 @@ class ModelBase
 
     def where(**conditions)
       placeholders = conditions.keys.map {|k|
+        raise UnknownAttributeError unless attribute_names.include?(k)
+
         "#{quote(k.to_s)} = ?"
       }.join(' AND ')
 
       db.execute("SELECT * FROM #{quoted_table_name} WHERE #{placeholders}", conditions.values).map {
-        record            = new(it)
+        record            = new(**it.transform_keys(&:to_sym))
         record.new_record = false
 
         record
@@ -627,8 +630,12 @@ class ModelBase
     end
   end
 
-  def initialize(row = {})
-    @attrs      = row.transform_keys(&:to_sym).slice(*self.class.column_names)
+  def initialize(**attrs)
+    attrs.each_key do |k|
+      raise UnknownAttributeError unless self.class.attribute_names.include?(k)
+    end
+
+    @attrs      = attrs
     @new_record = true
   end
 
@@ -675,8 +682,6 @@ class ModelBase
       DELETE FROM #{self.class.quoted_table_name}
       WHERE id = ?
     SQL
-
-    freeze
   end
 end
 
@@ -687,9 +692,9 @@ require_relative 'model_base'
 class User4 < ModelBase
   TABLE_NAME = 'users'
 
-  column :id
-  column :name
-  column :email
+  atrtibute :id
+  atrtibute :name
+  atrtibute :email
 end
 ```
 
