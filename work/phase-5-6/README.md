@@ -550,19 +550,18 @@ require 'sqlite3'
 
 class ModelBase
   class RecordNotFound < StandardError; end
-  class UnknownAttributeError < StandardError; end
 
-  @attribute_names = []
+  @column_names = []
 
   class << self
     def inherited(subclass)
-      subclass.instance_variable_set :@attribute_names, @attribute_names.dup
+      subclass.instance_variable_set :@column_names, @column_names.dup
     end
 
-    def attribute(name)
+    def column(name)
       name = name.to_sym
 
-      attribute_names << name
+      column_names << name
 
       define_method name do
         @attrs[name]
@@ -573,7 +572,7 @@ class ModelBase
       end
     end
 
-    def attribute_names = @attribute_names
+    def column_names = @column_names
 
     def db
       @db ||= SQLite3::Database.new("db/#{ENV.fetch('APP_ENV', 'development')}.sqlite3").tap { it.results_as_hash = true }
@@ -608,7 +607,7 @@ class ModelBase
 
     def where(**conditions)
       placeholders = conditions.keys.map {|k|
-        raise UnknownAttributeError unless attribute_names.include?(k)
+        raise ArgumentError unless column_names.include?(k)
 
         "#{quote(k.to_s)} = ?"
       }.join(' AND ')
@@ -632,7 +631,7 @@ class ModelBase
 
   def initialize(**attrs)
     attrs.each_key do |k|
-      raise UnknownAttributeError unless self.class.attribute_names.include?(k)
+      raise ArgumentError unless self.class.column_names.include?(k)
     end
 
     @attrs      = attrs
@@ -692,9 +691,9 @@ require_relative 'model_base'
 class User4 < ModelBase
   TABLE_NAME = 'users'
 
-  atrtibute :id
-  atrtibute :name
-  atrtibute :email
+  column :id
+  column :name
+  column :email
 end
 ```
 
