@@ -558,7 +558,7 @@ class BaseModel
     end
 
     def column(name)
-      name = name.to_sym
+      name = name.to_s
 
       column_names << name
 
@@ -605,10 +605,10 @@ class BaseModel
     end
 
     def where(**conditions)
-      placeholders = conditions.keys.map {|k|
+      placeholders = conditions.keys.map(&:to_s).map {|k|
         raise ArgumentError unless column_names.include?(k)
 
-        "#{quote(k.to_s)} = ?"
+        "#{quote(k)} = ?"
       }.join(' AND ')
 
       db.execute("SELECT * FROM #{quoted_table_name} WHERE #{placeholders}", conditions.values).map {
@@ -630,10 +630,10 @@ class BaseModel
 
   def initialize(**attrs)
     attrs.each_key do |k|
-      raise ArgumentError unless self.class.column_names.include?(k)
+      raise ArgumentError unless self.class.column_names.include?(k.to_s)
     end
 
-    @attrs      = attrs
+    @attrs      = attrs.transform_keys(&:to_s)
     @new_record = true
   end
 
@@ -650,10 +650,10 @@ class BaseModel
       placeholders = Array.new(@attrs.length, '?').join(', ')
 
       columns = @attrs.keys.map {|k|
-        self.class.quote(k.to_s)
+        self.class.quote(k)
       }.join(', ')
 
-      @attrs = self.class.db.get_first_row(<<~SQL, @attrs.values).transform_keys(&:to_sym)
+      @attrs = self.class.db.get_first_row(<<~SQL, @attrs.values)
         INSERT INTO #{self.class.quoted_table_name} (#{columns})
         VALUES (#{placeholders})
         RETURNING *
@@ -662,10 +662,10 @@ class BaseModel
       self.new_record = false
     else
       assignments = @attrs.keys.map {|k|
-        "#{self.class.quote(k.to_s)} = ?"
+        "#{self.class.quote(k)} = ?"
       }.join(', ')
 
-      @attrs = self.class.db.get_first_row(<<~SQL, @attrs.values).transform_keys(&:to_sym)
+      @attrs = self.class.db.get_first_row(<<~SQL, @attrs.values)
         UPDATE #{self.class.quoted_table_name}
         SET #{assignments}
         RETURNING *
