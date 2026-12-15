@@ -476,7 +476,6 @@ update は既存データの更新
 
 ```ruby
 require_relative 'test_helper'
-require_relative '../app/models/model_base'
 require_relative '../app/models/5_6_user'
 
 class PersistenceTest < Minitest::Test
@@ -523,7 +522,7 @@ class PersistenceTest < Minitest::Test
 
     user.destroy
 
-    assert_raises ModelBase::RecordNotFound do
+    assert_raises BaseModel::RecordNotFound do
       User4.find 1
     end
   end
@@ -544,11 +543,11 @@ end
 ### 実装コード
 
 ```ruby
-# app/models/model_base.rb
+# app/models/base_model.rb
 
 require 'sqlite3'
 
-class ModelBase
+class BaseModel
   class RecordNotFound < StandardError; end
 
   @column_names = []
@@ -686,9 +685,9 @@ end
 
 # app/models/5_6_user.rb
 
-require_relative 'model_base'
+require_relative 'base_model'
 
-class User4 < ModelBase
+class User4 < BaseModel
   TABLE_NAME = 'users'
 
   column :id
