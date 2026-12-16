@@ -192,3 +192,41 @@ Finished in 0.150806s, 13.2621 runs/s, 46.4173 assertions/s.
 ## Step 5: バリデーションを分離したいというテストを書く（RED）
 
 既存のテストが通ればOK
+
+## Step 6: validate の仕組みを導入する（GREEN）
+
+```ruby
+class BaseModel
+  def save
+    quoted_column_names = column_names.map { quote_column_name(it) }.join(', ')
+
+    @errors = []
+
+    validate_presence :name
+
+    return false unless @errors.empty?
+
+    # ...
+  end
+
+  # ...
+
+  private
+
+  def validate_presence(key)
+    value = __send__(key)
+
+    @errors << "#{self.class} #{key} must be presence" if value.nil? || value.empty?
+  end
+end
+```
+
+```
+# Running:
+
+..
+
+Finished in 0.086294s, 23.1767 runs/s, 81.1184 assertions/s.
+
+2 runs, 7 assertions, 0 failures, 0 errors, 0 skips
+```
