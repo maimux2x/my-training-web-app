@@ -188,3 +188,7 @@ Finished in 0.150806s, 13.2621 runs/s, 46.4173 assertions/s.
 
 2 runs, 7 assertions, 0 failures, 0 errors, 0 skips
 ```
+
+## Step 5: バリデーションを分離したいというテストを書く（RED）
+
+既存のテストが通ればOK
