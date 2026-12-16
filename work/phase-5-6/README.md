@@ -555,9 +555,14 @@ end
 ```ruby
 # app/models/base_model.rb
 
+require 'forwardable'
 require 'sqlite3'
 
 class BaseModel
+  extend Forwardable
+
+  def_delegators 'self.class', :db, :column_names, :quoted_table_name, :quote_column_name
+
   class RecordNotFound < StandardError; end
 
   @column_names = []
@@ -638,7 +643,7 @@ class BaseModel
 
   def initialize(**attrs)
     attrs        = attrs.transform_keys(&:to_s)
-    unknown_keys = attrs.keys - self.class.column_names
+    unknown_keys = attrs.keys - column_names
 
     raise ArgumentError, "Unknown attributes: #{unknown_keys.join(', ')}" unless unknown_keys.empty?
 
@@ -651,17 +656,17 @@ class BaseModel
   end
 
   def save
-    quoted_column_names = self.class.column_names.map { self.class.quote_column_name(it) }.join(', ')
+    quoted_column_names = column_names.map { quote_column_name(it) }.join(', ')
 
     if @persisted
       attrs = @attrs.except('id')
 
       assignments = attrs.keys.map {|k|
-        "#{self.class.quote_column_name(k)} = ?"
+        "#{quote_column_name(k)} = ?"
       }.join(', ')
 
-      @attrs = self.class.db.get_first_row(<<~SQL, [*attrs.values, id:])
-        UPDATE #{self.class.quoted_table_name}
+      @attrs = db.get_first_row(<<~SQL, [*attrs.values, id:])
+        UPDATE #{quoted_table_name}
         SET #{assignments}
         WHERE id = :id
         RETURNING #{quoted_column_names}
@@ -670,11 +675,11 @@ class BaseModel
       placeholders = Array.new(@attrs.length, '?').join(', ')
 
       columns = @attrs.keys.map {|k|
-        self.class.quote_column_name(k)
+        quote_column_name(k)
       }.join(', ')
 
-      @attrs = self.class.db.get_first_row(<<~SQL, @attrs.values)
-        INSERT INTO #{self.class.quoted_table_name} (#{columns})
+      @attrs = db.get_first_row(<<~SQL, @attrs.values)
+        INSERT INTO #{quoted_table_name} (#{columns})
         VALUES (#{placeholders})
         RETURNING #{quoted_column_names}
       SQL
@@ -686,8 +691,8 @@ class BaseModel
   end
 
   def destroy
-    self.class.db.execute <<~SQL, id
-      DELETE FROM #{self.class.quoted_table_name}
+    db.execute <<~SQL, id
+      DELETE FROM #{quoted_table_name}
       WHERE id = ?
     SQL
   end
