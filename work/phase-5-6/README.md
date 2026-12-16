@@ -491,6 +491,12 @@ class PersistenceTest < Minitest::Test
     SQL
   end
 
+  def test_unknown_key
+    assert_raises ArgumentError do
+      User4.new foo: 'foo'
+    end
+  end
+
   def test_create
     user = User4.create(name: 'Alice')
 
@@ -621,11 +627,12 @@ class BaseModel
   end
 
   def initialize(**attrs)
-    attrs.each_key do |k|
-      raise ArgumentError unless self.class.column_names.include?(k.to_s)
-    end
+    attrs        = attrs.transform_keys(&:to_s)
+    unknown_keys = attrs.keys - self.class.column_names
 
-    @attrs      = attrs.transform_keys(&:to_s)
+    raise ArgumentError, "Unknown attributes: #{unknown_keys.join(', ')}" unless unknown_keys.empty?
+
+    @attrs      = attrs
     @new_record = true
   end
 
