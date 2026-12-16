@@ -230,3 +230,34 @@ Finished in 0.086294s, 23.1767 runs/s, 81.1184 assertions/s.
 
 2 runs, 7 assertions, 0 failures, 0 errors, 0 skips
 ```
+
+## Step 7: 複数バリデーションを扱うテストを書く（RED）
+
+```ruby
+  def test_multiple_validation
+    user = User4.new(name: nil, email: '')
+
+    refute user.save
+
+    assert_equal ['User4 name, email must be psense'], user.errors
+  end
+```
+
+```
+# Running:
+
+.F.
+
+Finished in 0.157385s, 19.0615 runs/s, 57.1845 assertions/s.
+
+  1) Failure:
+ValidationTest#test_multiple_validation [test/validation_test.rb:44]:
+--- expected
++++ actual
+@@ -1 +1 @@
+-["User4 name must be psense", "User4 email must be presence"]
++["User4 name must be presence"]
+
+
+3 runs, 9 assertions, 1 failures, 0 errors, 0 skips
+```
