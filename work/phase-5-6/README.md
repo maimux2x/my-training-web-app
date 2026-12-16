@@ -622,7 +622,7 @@ class BaseModel
     end
 
     def build_from_row(row)
-      new(**row.transform_keys(&:to_sym)).tap { it.new_record = false }
+      new(**row.transform_keys(&:to_sym)).tap(&:persisted!)
     end
   end
 
@@ -632,20 +632,26 @@ class BaseModel
 
     raise ArgumentError, "Unknown attributes: #{unknown_keys.join(', ')}" unless unknown_keys.empty?
 
-    @attrs      = attrs
-    @new_record = true
+    @attrs     = attrs
+    @persisted = false
   end
 
-  def new_record?
-    @new_record
-  end
-
-  def new_record=(value)
-    @new_record = value
+  def persisted!
+    @persisted = true
   end
 
   def save
-    if new_record?
+    if @persisted
+      assignments = @attrs.keys.map {|k|
+        "#{self.class.quote(k)} = ?"
+      }.join(', ')
+
+      @attrs = self.class.db.get_first_row(<<~SQL, @attrs.values)
+        UPDATE #{self.class.quoted_table_name}
+        SET #{assignments}
+        RETURNING *
+      SQL
+    else
       placeholders = Array.new(@attrs.length, '?').join(', ')
 
       columns = @attrs.keys.map {|k|
@@ -658,17 +664,7 @@ class BaseModel
         RETURNING *
       SQL
 
-      self.new_record = false
-    else
-      assignments = @attrs.keys.map {|k|
-        "#{self.class.quote(k)} = ?"
-      }.join(', ')
-
-      @attrs = self.class.db.get_first_row(<<~SQL, @attrs.values)
-        UPDATE #{self.class.quoted_table_name}
-        SET #{assignments}
-        RETURNING *
-      SQL
+      persisted!
     end
 
     true
