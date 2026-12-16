@@ -158,3 +158,33 @@ NoMethodError: undefined method 'errors' for an instance of User4
 
 2 runs, 3 assertions, 0 failures, 1 errors, 0 skips
 ```
+
+## Step 4: errors を最小実装する（GREEN）
+
+```ruby
+class BaseModel
+  def save
+    quoted_column_names = column_names.map { quote_column_name(it) }.join(', ')
+
+    @errors = []
+
+    if name.nil? || name.empty?
+      @errors << 'User name must be presence'
+
+      return false
+    end
+
+    # ...
+  end
+end
+```
+
+```
+# Running:
+
+..
+
+Finished in 0.150806s, 13.2621 runs/s, 46.4173 assertions/s.
+
+2 runs, 7 assertions, 0 failures, 0 errors, 0 skips
+```
