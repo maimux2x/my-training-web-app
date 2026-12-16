@@ -542,7 +542,7 @@ class PersistenceTest < Minitest::Test
   def seed_users(users)
     users.each do |user|
       User4.db.execute <<~SQL, user.values
-      INSERT INTO users (#{user.keys.map(&:to_s).join(', ')})
+        INSERT INTO users (#{user.keys.map(&:to_s).join(', ')})
         VALUES(?, ?, ?)
       SQL
     end
