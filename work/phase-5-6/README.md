@@ -511,18 +511,22 @@ class PersistenceTest < Minitest::Test
   end
 
   def test_update
-    seed_users [id: 1, name: 'Alice', email: 'alice@email.com']
+    seed_users [
+      {id: 1, name: 'Alice', email: 'alice@example.com'},
+      {id: 2, name: 'Bob', email: 'bob@example.com'}
+    ]
 
     user       = User4.find(1)
-    user.email = 'update@email.com'
+    user.email = 'update@example.com'
 
     assert user.save
 
-    assert_equal 'update@email.com', User4.find(1).email
+    assert_equal 'update@example.com', User4.find(1).email
+    assert_equal 'bob@example.com', User4.find(2).email
   end
 
   def test_destroy
-    seed_users [id: 1, name: 'Alice', email: 'alice@email.com']
+    seed_users [id: 1, name: 'Alice', email: 'alice@example.com']
 
     user = User4.find(1)
 
@@ -642,13 +646,16 @@ class BaseModel
 
   def save
     if @persisted
-      assignments = @attrs.keys.map {|k|
+      attrs = @attrs.except('id')
+
+      assignments = attrs.keys.map {|k|
         "#{self.class.quote(k)} = ?"
       }.join(', ')
 
-      @attrs = self.class.db.get_first_row(<<~SQL, @attrs.values)
+      @attrs = self.class.db.get_first_row(<<~SQL, [*attrs.values, id:])
         UPDATE #{self.class.quoted_table_name}
         SET #{assignments}
+        WHERE id = :id
         RETURNING *
       SQL
     else
