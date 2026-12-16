@@ -123,3 +123,38 @@ Finished in 0.044995s, 22.2246 runs/s, 22.2246 assertions/s.
 
 1 runs, 1 assertions, 0 failures, 0 errors, 0 skips
 ```
+
+## Step 3: エラー情報を持ちたいというテストを書く（RED）
+
+```ruby
+
+```ruby
+  def test_errors
+    user = User4.new(name: nil)
+
+    refute user.save
+    refute user.save
+
+    assert_equal ['User name must be presence'], user.errors
+
+    user.name = 'Alice'
+
+    assert user.save
+    assert_equal [], user.errors
+  end
+```
+
+```
+# Running:
+
+E.
+
+Finished in 0.081904s, 24.4189 runs/s, 36.6284 assertions/s.
+
+  1) Error:
+ValidationTest#test_errors:
+NoMethodError: undefined method 'errors' for an instance of User4
+    test/validation_test.rb:29:in 'ValidationTest#test_errors'
+
+2 runs, 3 assertions, 0 failures, 1 errors, 0 skips
+```
