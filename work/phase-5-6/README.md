@@ -645,6 +645,8 @@ class BaseModel
   end
 
   def save
+    quoted_column_names = self.class.column_names.map { self.class.quote(it) }.join(', ')
+
     if @persisted
       attrs = @attrs.except('id')
 
@@ -656,7 +658,7 @@ class BaseModel
         UPDATE #{self.class.quoted_table_name}
         SET #{assignments}
         WHERE id = :id
-        RETURNING *
+        RETURNING #{quoted_column_names}
       SQL
     else
       placeholders = Array.new(@attrs.length, '?').join(', ')
@@ -668,7 +670,7 @@ class BaseModel
       @attrs = self.class.db.get_first_row(<<~SQL, @attrs.values)
         INSERT INTO #{self.class.quoted_table_name} (#{columns})
         VALUES (#{placeholders})
-        RETURNING *
+        RETURNING #{quoted_column_names}
       SQL
 
       persisted!
