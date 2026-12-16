@@ -606,10 +606,8 @@ class BaseModel
     end
 
     def where(**conditions)
-      placeholders = conditions.keys.map(&:to_s).map {|k|
-        raise ArgumentError unless column_names.include?(k)
-
-        "#{quote(k)} = ?"
+      placeholders = conditions.keys.map {|k|
+        "#{quote_column_name(k)} = ?"
       }.join(' AND ')
 
       db.execute("SELECT * FROM #{quoted_table_name} WHERE #{placeholders}", conditions.values).map {
@@ -623,6 +621,14 @@ class BaseModel
 
     def quoted_table_name
       quote(self::TABLE_NAME)
+    end
+
+    def quote_column_name(column)
+      column = column.to_s
+
+      raise ArgumentError unless column_names.include?(column)
+
+      quote(column)
     end
 
     def build_from_row(row)
@@ -645,13 +651,13 @@ class BaseModel
   end
 
   def save
-    quoted_column_names = self.class.column_names.map { self.class.quote(it) }.join(', ')
+    quoted_column_names = self.class.column_names.map { self.class.quote_column_name(it) }.join(', ')
 
     if @persisted
       attrs = @attrs.except('id')
 
       assignments = attrs.keys.map {|k|
-        "#{self.class.quote(k)} = ?"
+        "#{self.class.quote_column_name(k)} = ?"
       }.join(', ')
 
       @attrs = self.class.db.get_first_row(<<~SQL, [*attrs.values, id:])
@@ -664,7 +670,7 @@ class BaseModel
       placeholders = Array.new(@attrs.length, '?').join(', ')
 
       columns = @attrs.keys.map {|k|
-        self.class.quote(k)
+        self.class.quote_column_name(k)
       }.join(', ')
 
       @attrs = self.class.db.get_first_row(<<~SQL, @attrs.values)
