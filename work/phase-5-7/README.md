@@ -20,7 +20,7 @@ class ValidationTest < Minitest::Test
   end
 
   def test_can_not_save_invalid_value
-    user = User4.new(name: '', email: '')
+    user = User4.new(name: nil)
 
     refute user.save
   end
@@ -50,4 +50,76 @@ ValidationTest#test_can_not_save_invalid_value [test/validation_test.rb:20]:
 Expected true to not be truthy.
 
 1 runs, 1 assertions, 1 failures, 0 errors, 0 skips
+```
+
+## Step 2: saveの戻り値を制御する（GREEN）
+
+```ruby
+# test/validation_test.rb
+
+  def test_can_not_save_invalid_value
+    user1 = User4.new(name: nil)
+    user2 = User4.new(name: '')
+
+    refute user1.save
+    refute user2.save
+  end
+
+# app/models/base_model.b
+
+require 'forwardable'
+require 'sqlite3'
+
+class BaseModel
+  # ...
+
+  def save
+    quoted_column_names = column_names.map { quote_column_name(it) }.join(', ')
+
+    return false if name.nil? || name.empty?
+
+    if @persisted
+      attrs = @attrs.except('id')
+
+      assignments = attrs.keys.map {|k|
+        "#{quote_column_name(k)} = ?"
+      }.join(', ')
+
+      @attrs = db.get_first_row(<<~SQL, [*attrs.values, id:])
+        UPDATE #{quoted_table_name}
+        SET #{assignments}
+        WHERE id = :id
+        RETURNING #{quoted_column_names}
+      SQL
+    else
+      placeholders = Array.new(@attrs.length, '?').join(', ')
+
+      columns = @attrs.keys.map {|k|
+        quote_column_name(k)
+      }.join(', ')
+
+      @attrs = db.get_first_row(<<~SQL, @attrs.values)
+        INSERT INTO #{quoted_table_name} (#{columns})
+        VALUES (#{placeholders})
+        RETURNING #{quoted_column_names}
+      SQL
+
+      persisted!
+    end
+
+    true
+  end
+
+    # ...
+end
+```
+
+```
+# Running:
+
+.
+
+Finished in 0.044995s, 22.2246 runs/s, 22.2246 assertions/s.
+
+1 runs, 1 assertions, 0 failures, 0 errors, 0 skips
 ```
