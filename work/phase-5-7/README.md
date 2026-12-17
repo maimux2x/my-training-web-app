@@ -261,3 +261,184 @@ ValidationTest#test_multiple_validation [test/validation_test.rb:44]:
 
 3 runs, 9 assertions, 1 failures, 0 errors, 0 skips
 ```
+
+## Step 8: バリデーションの登録を整理する（GREEN）
+
+```ruby
+class ValidationTest < Minitest::Test
+  def setup
+    User4.db.execute 'DROP TABLE IF EXISTS users'
+
+    User4.db.execute <<~SQL
+      CREATE TABLE users (
+        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+        name TEXT NOT NULL,
+        email TEXT
+      )
+    SQL
+  end
+
+  def test_validation
+    user = User4.new(name: nil, email: '')
+
+    refute user.save
+
+    assert_equal ['name must be presence', 'email must be presence'], user.errors
+  end
+
+  def test_errors_presence_of
+    user = User4.new(name: nil, email: 'user@example.com')
+
+    refute user.save
+    refute user.save
+
+    assert_equal ['name must be presence'], user.errors
+
+    user.name = 'Alice'
+
+    assert user.save
+    assert_equal [], user.errors
+  end
+
+  def test_errors_length
+    user = User4.new(name: 'a', email: 'a@example.com')
+
+    refute user.save
+    assert_equal ['name must be at least 2 characters long'], user.errors
+
+    user = User4.new(name: 'aaaaaaaaaaa', email: 'a@example.com')
+
+    refute user.save
+    assert_equal ['name must be 10 characters or fewer'], user.errors
+  end
+
+  # ...
+end
+```
+
+```ruby
+# app/models/base_model.rb
+
+require 'forwardable'
+require 'sqlite3'
+
+require_relative '../../presence_validator'
+require_relative '../../length_validator'
+
+class BaseModel
+  extend Forwardable
+
+  def_delegators 'self.class', :db, :column_names, :quoted_table_name, :quote_column_name, :validators
+
+  class RecordNotFound < StandardError; end
+
+  @column_names = []
+  @validators   = []
+
+  class << self
+    def inherited(subclass)
+      subclass.instance_variable_set :@column_names, @column_names.dup
+      subclass.instance_variable_set :@validators, @validators.dup
+    end
+
+    # ...
+
+    def validators = @validators
+
+    def validate_presence_of(key)
+      validators << PresenceValidator.new(key)
+    end
+
+    def validate_length_of(key, minimum: 0, maximum: Float::INFINITY)
+      validators << LengthValidator.new(key, minimum:, maximum:)
+    end
+  end
+
+  # ...
+
+  def save
+    quoted_column_names = column_names.map { quote_column_name(it) }.join(', ')
+
+    @errors = []
+
+    validators.each do |validator|
+      value = __send__(validator.key)
+
+      @errors.concat validator.validate(value)
+    end
+
+    return false unless @errors.empty?
+
+    # ...
+  end
+
+  # ...
+end
+
+# presence_validator.rb
+
+class PresenceValidator
+  def initialize(key)
+    @key = key
+  end
+
+  attr_reader :key
+
+  def validate(value)
+    value.nil? || value.empty? ? ["#{key} must be presence"] : []
+  end
+end
+
+# length_validator.rb
+
+class LengthValidator
+  def initialize(key, minimum: 0, maximum: Float::INFINITY)
+    @key     = key
+    @minimum = minimum
+    @maximum = maximum
+  end
+
+  attr_reader :key
+
+  def validate(value)
+    return [] unless value
+
+    errors = []
+
+    if value.length < @minimum
+      errors << "#{key} must be at least #{@minimum} characters long"
+    elsif value.length > @maximum
+      errors << "#{key} must be #{@maximum} characters or fewer"
+    end
+
+    errors
+  end
+end
+
+# app/models/5_6_user.rb
+
+require_relative 'base_model'
+
+class User4 < BaseModel
+  TABLE_NAME = 'users'
+
+  column :id
+  column :name
+  column :email
+
+  validate_presence_of :name
+  validate_presence_of :email
+
+  validate_length_of :name, minimum: 2, maximum: 10
+end
+```
+
+```
+# Running:
+
+...
+
+Finished in 0.162149s, 18.5015 runs/s, 67.8390 assertions/s.
+
+3 runs, 11 assertions, 0 failures, 0 errors, 0 skips
+```
