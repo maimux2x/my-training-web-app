@@ -500,23 +500,16 @@ class ValidationTest < Minitest::Test
     SQL
   end
 
-  def test_validation
+  def test_errors_presence_of
     user = User4.new(name: nil, email: '')
 
     refute user.save
+    refute user.save
 
     assert_equal ['name must be present', 'email must be present'], user.errors
-  end
 
-  def test_errors_presence_of
-    user = User4.new(name: nil, email: 'user@example.com')
-
-    refute user.save
-    refute user.save
-
-    assert_equal ['name must be present'], user.errors
-
-    user.name = 'Alice'
+    user.name  = 'Alice'
+    user.email = 'alice@example.com'
 
     assert user.save
     assert_equal [], user.errors
@@ -756,16 +749,22 @@ end
 
 # length_validator.rb
 
+class LengthValidator
+  def initialize(key, minimum: 0, maximum: Float::INFINITY)
+    @key     = key
+    @minimum = minimum
+    @maximum = maximum
+  end
+
+  attr_reader :key
+
   def validate(value)
     return [] unless value
 
     errors = []
 
-    if value.length < @minimum
-      errors << "#{key} must be at least #{@minimum} characters long"
-    elsif value.length > @maximum
-      errors << "#{key} must be #{@maximum} characters or fewer"
-    end
+    errors << "#{key} must be at least #{@minimum} characters long" if value.length < @minimum
+    errors << "#{key} must be #{@maximum} characters or fewer" if value.length > @maximum
 
     errors
   end
