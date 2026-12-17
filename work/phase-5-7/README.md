@@ -442,3 +442,7 @@ Finished in 0.162149s, 18.5015 runs/s, 67.8390 assertions/s.
 
 3 runs, 11 assertions, 0 failures, 0 errors, 0 skips
 ```
+
+## Step 9: Controllerにバリデーションを書くべきか検討する
+
+オブジェクトを save する前に値の正しさを検証することが目的のため、Controller ではなく Model でチェックするほうが適切
