@@ -129,19 +129,19 @@ Finished in 0.044995s, 22.2246 runs/s, 22.2246 assertions/s.
 ```ruby
 
 ```ruby
-  def test_errors
-    user = User4.new(name: nil)
+ def test_errors
+   user = User4.new(name: nil)
 
-    refute user.save
-    refute user.save
+   refute user.save
+   refute user.save
 
-    assert_equal ['User name must be presence'], user.errors
+   assert_equal ['User name must be presence'], user.errors
 
-    user.name = 'Alice'
+   user.name = 'Alice'
 
-    assert user.save
-    assert_equal [], user.errors
-  end
+   assert user.save
+   assert_equal [], user.errors
+ end
 ```
 
 ```
@@ -505,7 +505,7 @@ class ValidationTest < Minitest::Test
 
     refute user.save
 
-    assert_equal ['name must be presence', 'email must be presence'], user.errors
+    assert_equal ['name must be present', 'email must be present'], user.errors
   end
 
   def test_errors_presence_of
@@ -514,7 +514,7 @@ class ValidationTest < Minitest::Test
     refute user.save
     refute user.save
 
-    assert_equal ['name must be presence'], user.errors
+    assert_equal ['name must be present'], user.errors
 
     user.name = 'Alice'
 
@@ -750,7 +750,7 @@ class PresenceValidator
   attr_reader :key
 
   def validate(value)
-    value.nil? || value.empty? ? ["#{key} must be presence"] : []
+    value.nil? || value.empty? ? ["#{key} must be present"] : []
   end
 end
 
