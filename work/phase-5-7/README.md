@@ -478,3 +478,314 @@ ControllerはModelを通じてデータの取得や作成・更新・削除を�
 ### DBとの違い
 
 ModelはDBのデータとオブジェクトを繋ぐ中間レイヤーであって、DBとは全く違う
+
+## 提出物
+
+### テストコード
+
+```ruby
+require_relative 'test_helper'
+require_relative '../app/models/5_6_user'
+
+class ValidationTest < Minitest::Test
+  def setup
+    User4.db.execute 'DROP TABLE IF EXISTS users'
+
+    User4.db.execute <<~SQL
+      CREATE TABLE users (
+        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+        name TEXT NOT NULL,
+        email TEXT
+      )
+    SQL
+  end
+
+  def test_validation
+    user = User4.new(name: nil, email: '')
+
+    refute user.save
+
+    assert_equal ['name must be presence', 'email must be presence'], user.errors
+  end
+
+  def test_errors_presence_of
+    user = User4.new(name: nil, email: 'user@example.com')
+
+    refute user.save
+    refute user.save
+
+    assert_equal ['name must be presence'], user.errors
+
+    user.name = 'Alice'
+
+    assert user.save
+    assert_equal [], user.errors
+  end
+
+  def test_errors_length
+    user = User4.new(name: 'a', email: 'a@example.com')
+
+    refute user.save
+    assert_equal ['name must be at least 2 characters long'], user.errors
+
+    user = User4.new(name: 'aaaaaaaaaaa', email: 'a@example.com')
+
+    refute user.save
+    assert_equal ['name must be 10 characters or fewer'], user.errors
+  end
+
+  private
+
+  def seed_users(users)
+    users.each do |user|
+      User4.db.execute <<~SQL, user.values
+        INSERT INTO users (#{user.keys.map(&:to_s).join(', ')})
+        VALUES(?, ?, ?)
+      SQL
+    end
+  end
+end
+```
+
+### 実装コード
+
+```ruby
+# app/models/base_model.rb
+
+require 'forwardable'
+require 'sqlite3'
+
+require_relative '../../presence_validator'
+require_relative '../../length_validator'
+
+class BaseModel
+  extend Forwardable
+
+  def_delegators 'self.class', :db, :column_names, :quoted_table_name, :quote_column_name, :validators
+
+  class RecordNotFound < StandardError; end
+
+  @column_names = []
+  @validators   = []
+
+  class << self
+    def inherited(subclass)
+      subclass.instance_variable_set :@column_names, @column_names.dup
+      subclass.instance_variable_set :@validators, @validators.dup
+    end
+
+    def column(name)
+      name = name.to_s
+
+      column_names << name
+
+      define_method name do
+        @attrs[name]
+      end
+
+      define_method "#{name}=" do |v|
+        @attrs[name] = v
+      end
+    end
+
+    def column_names = @column_names
+
+    def db
+      @db ||= SQLite3::Database.new("db/#{ENV.fetch('APP_ENV', 'development')}.sqlite3").tap { it.results_as_hash = true }
+    end
+
+    def create(**attrs)
+      new(**attrs).tap(&:save)
+    end
+
+    def all
+      db.execute("SELECT * FROM #{quoted_table_name}").map {
+        build_from_row(it)
+      }
+    end
+
+    def find(id)
+      if row = db.get_first_row("SELECT * FROM #{quoted_table_name} WHERE id = ?", id)
+        build_from_row(row)
+      else
+        raise RecordNotFound
+      end
+    end
+
+    def where(**conditions)
+      placeholders = conditions.keys.map {|k|
+        "#{quote_column_name(k)} = ?"
+      }.join(' AND ')
+
+      db.execute("SELECT * FROM #{quoted_table_name} WHERE #{placeholders}", conditions.values).map {
+        build_from_row(it)
+      }
+    end
+
+    def quote(name)
+      %("#{name.gsub('"', '""')}")
+    end
+
+    def quoted_table_name
+      quote(self::TABLE_NAME)
+    end
+
+    def quote_column_name(column)
+      column = column.to_s
+
+      raise ArgumentError unless column_names.include?(column)
+
+      quote(column)
+    end
+
+    def build_from_row(row)
+      new(**row.transform_keys(&:to_sym)).tap(&:persisted!)
+    end
+
+    def validators = @validators
+
+    def validate_presence_of(key)
+      validators << PresenceValidator.new(key)
+    end
+
+    def validate_length_of(key, minimum: 0, maximum: Float::INFINITY)
+      validators << LengthValidator.new(key, minimum:, maximum:)
+    end
+  end
+
+  def initialize(**attrs)
+    attrs        = attrs.transform_keys(&:to_s)
+    unknown_keys = attrs.keys - column_names
+
+    raise ArgumentError, "Unknown attributes: #{unknown_keys.join(', ')}" unless unknown_keys.empty?
+
+    @attrs     = attrs
+    @persisted = false
+    @errors    = []
+  end
+
+  attr_reader :errors
+
+  def persisted!
+    @persisted = true
+  end
+
+  def save
+    quoted_column_names = column_names.map { quote_column_name(it) }.join(', ')
+
+    @errors = []
+
+    validators.each do |validator|
+      value = __send__(validator.key)
+
+      @errors.concat validator.validate(value)
+    end
+
+    return false unless @errors.empty?
+
+    if @persisted
+      attrs = @attrs.except('id')
+
+      assignments = attrs.keys.map {|k|
+        "#{quote_column_name(k)} = ?"
+      }.join(', ')
+
+      @attrs = db.get_first_row(<<~SQL, [*attrs.values, id:])
+        UPDATE #{quoted_table_name}
+        SET #{assignments}
+        WHERE id = :id
+        RETURNING #{quoted_column_names}
+      SQL
+    else
+      placeholders = Array.new(@attrs.length, '?').join(', ')
+
+      columns = @attrs.keys.map {|k|
+        quote_column_name(k)
+      }.join(', ')
+
+      @attrs = db.get_first_row(<<~SQL, @attrs.values)
+        INSERT INTO #{quoted_table_name} (#{columns})
+        VALUES (#{placeholders})
+        RETURNING #{quoted_column_names}
+      SQL
+
+      persisted!
+    end
+
+    true
+  end
+
+  def destroy
+    db.execute <<~SQL, id
+      DELETE FROM #{quoted_table_name}
+      WHERE id = ?
+    SQL
+  end
+end
+
+# app/models/5_6_user.rb
+
+require_relative 'base_model'
+
+class User4 < BaseModel
+  TABLE_NAME = 'users'
+
+  column :id
+  column :name
+  column :email
+
+  validate_presence_of :name
+  validate_presence_of :email
+
+  validate_length_of :name, minimum: 2, maximum: 10
+end
+
+# presence_validator.rb
+
+class PresenceValidator
+  def initialize(key)
+    @key = key
+  end
+
+  attr_reader :key
+
+  def validate(value)
+    value.nil? || value.empty? ? ["#{key} must be presence"] : []
+  end
+end
+
+# length_validator.rb
+
+  def validate(value)
+    return [] unless value
+
+    errors = []
+
+    if value.length < @minimum
+      errors << "#{key} must be at least #{@minimum} characters long"
+    elsif value.length > @maximum
+      errors << "#{key} must be #{@maximum} characters or fewer"
+    end
+
+    errors
+  end
+end
+```
+
+### 設計メモ
+
+#### なぜModelにバリデーションを書くのか
+
+Step 9 で回答
+
+#### Controllerとの責務の違い
+
+Step 13 で回答
+
+#### DB制約との違い
+
+Step 9 で回答
+
+#### Modelは何を守るべきか
+
+Step 13 で回答
