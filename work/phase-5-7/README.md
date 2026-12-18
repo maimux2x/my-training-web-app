@@ -489,6 +489,8 @@ require_relative '../app/models/5_6_user'
 
 class ValidationTest < Minitest::Test
   def setup
+    super
+
     User4.db.execute 'DROP TABLE IF EXISTS users'
 
     User4.db.execute <<~SQL
@@ -500,30 +502,38 @@ class ValidationTest < Minitest::Test
     SQL
   end
 
-  def test_errors_presence_of
-    user = User4.new(name: nil, email: '')
+  def test_invalid_in_save
+    user = User4.new(name: nil, email: 'alice@example.com')
 
     refute user.save
-    refute user.save
+  end
+
+  def test_validate_presence_of
+    user = User4.new(name: nil, email: '')
+
+    refute user.valid?
 
     assert_equal ['name must be present', 'email must be present'], user.errors
 
     user.name  = 'Alice'
     user.email = 'alice@example.com'
 
-    assert user.save
+    assert user.valid?
+
     assert_equal [], user.errors
   end
 
-  def test_errors_length
+  def test_validate_length_of
     user = User4.new(name: 'a', email: 'a@example.com')
 
-    refute user.save
+    refute user.valid?
+
     assert_equal ['name must be at least 2 characters long'], user.errors
 
-    user = User4.new(name: 'aaaaaaaaaaa', email: 'a@example.com')
+    user.name = 'aaaaaaaaaaa'
 
-    refute user.save
+    refute user.valid?
+
     assert_equal ['name must be 10 characters or fewer'], user.errors
   end
 
@@ -562,6 +572,8 @@ class BaseModel
   @validators   = []
 
   class << self
+    attr_reader :column_names, :validators
+
     def inherited(subclass)
       subclass.instance_variable_set :@column_names, @column_names.dup
       subclass.instance_variable_set :@validators, @validators.dup
@@ -580,8 +592,6 @@ class BaseModel
         @attrs[name] = v
       end
     end
-
-    def column_names = @column_names
 
     def db
       @db ||= SQLite3::Database.new("db/#{ENV.fetch('APP_ENV', 'development')}.sqlite3").tap { it.results_as_hash = true }
@@ -605,7 +615,7 @@ class BaseModel
       end
     end
 
-    def where(**conditions)
+    def where(conditions)
       placeholders = conditions.keys.map {|k|
         "#{quote_column_name(k)} = ?"
       }.join(' AND ')
@@ -613,10 +623,6 @@ class BaseModel
       db.execute("SELECT * FROM #{quoted_table_name} WHERE #{placeholders}", conditions.values).map {
         build_from_row(it)
       }
-    end
-
-    def quote(name)
-      %("#{name.gsub('"', '""')}")
     end
 
     def quoted_table_name
@@ -631,18 +637,22 @@ class BaseModel
       quote(column)
     end
 
-    def build_from_row(row)
-      new(**row.transform_keys(&:to_sym)).tap(&:persisted!)
-    end
-
-    def validators = @validators
-
     def validate_presence_of(key)
-      validators << PresenceValidator.new(key)
+      validators << PresenceValidator.new(key.to_s)
     end
 
     def validate_length_of(key, minimum: 0, maximum: Float::INFINITY)
-      validators << LengthValidator.new(key, minimum:, maximum:)
+      validators << LengthValidator.new(key.to_s, minimum:, maximum:)
+    end
+
+    private
+
+    def quote(name)
+      %("#{name.gsub('"', '""')}")
+    end
+
+    def build_from_row(row)
+      new(**row.transform_keys(&:to_sym)).tap(&:persisted!)
     end
   end
 
@@ -663,18 +673,22 @@ class BaseModel
     @persisted = true
   end
 
-  def save
-    quoted_column_names = column_names.map { quote_column_name(it) }.join(', ')
-
+  def valid?
     @errors = []
 
     validators.each do |validator|
-      value = __send__(validator.key)
+      value = @attrs[validator.key]
 
       @errors.concat validator.validate(value)
     end
 
-    return false unless @errors.empty?
+    @errors.empty?
+  end
+
+  def save
+    return false unless valid?
+
+    quoted_column_names = column_names.map { quote_column_name(it) }.join(', ')
 
     if @persisted
       attrs = @attrs.except('id')
@@ -743,7 +757,9 @@ class PresenceValidator
   attr_reader :key
 
   def validate(value)
-    value.nil? || value.empty? ? ["#{key} must be present"] : []
+    return [] if value && !value.empty?
+
+    ["#{key} must be present"]
   end
 end
 
