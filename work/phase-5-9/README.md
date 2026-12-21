@@ -43,19 +43,9 @@ Userが増えるごとにクエリの発行回数も増えるためパフォー�
 
 ## Step 5: ActiveRecordのコードを読む
 
-- 自作ORMのBaseModelに該当するのが `lib/active_record/base.rb`
-- find メソッドは `lib/active_record/relation/finder_method.rb` に定義されている
-  - find メソッドの中で呼ばれている find_with_ids が条件に応じて結果を返している
-- where メソッドは `lib/active_record/relation/query_method.rb` に定義されている
-  - 内部で where! メソッドを呼んでいて、その中で build_where_clause メソッドが呼ばれている
-  - build_where_clause メソッド内で引数のクラスに応じて条件式を組み立てている
-- save メソッドは `lib/active_record/persistance.rb` に定義されている
-  - 内部で create_or_updateメソッドを呼んでいる
-    - new_reord? で新規作成か更新かを判定している
-
 ### なぜ複雑なのか？
 
-find メソッドを例に挙げると自作ORMでは一つのidしか扱えなかったが、ActiveRecordは複数のidを扱うことができる。また、id以外のプライマリーキーや複合主キーも扱えるようになっているため複雑になっている。
+分からない。
 
 ## Step 6: 自作ORMとActiveRecordを比較する
 
